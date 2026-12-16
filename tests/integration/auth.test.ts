@@ -126,6 +126,9 @@ describe("POST /api/auth/verify", () => {
     const cookie = res.headers.get("set-cookie") ?? "";
     expect(cookie).toMatch(/^sid=[^;]+/);
     expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/SameSite=Lax/i);
+    expect(cookie).toMatch(/Path=\//);
+    expect(cookie).toMatch(/Max-Age=2592000/);
     const user = await userByEmail(email);
     expect(user).toBeDefined();
     expect(await sessionCount(user.id)).toBe(1);
@@ -208,6 +211,9 @@ describe("POST /api/auth/sign-out", () => {
     const token = await createSession(user.id);
     const res = await signOutRoute(req("/api/auth/sign-out", undefined, { token }));
     expect(res.status).toBe(200);
+    const cleared = res.headers.get("set-cookie") ?? "";
+    expect(cleared).toMatch(/^sid=;/);
+    expect(cleared).toMatch(/Max-Age=0/);
     const [row] = await db.select().from(sessions).where(eq(sessions.userId, user.id));
     expect(row.revokedAt).not.toBeNull();
     const again = await signOutRoute(req("/api/auth/sign-out", undefined, { token }));
