@@ -152,7 +152,7 @@ Conventions for every task:
   - _Depends: none_
   - _Files: README.md_
 
-- [ ] 12. Group page UI
+- [x] 12. Group page UI
   - `src/app/groups/[id]/page.tsx` (calls `requireUser`, then `requireMember` → `notFound()` for non-members, then `getGroupView`): balances, settlement plan with "Record this payment" (prefills settlement form), expense list with shares and voided state, settlements, activity feed, void buttons, invite-link button
   - `src/components/idempotency-key.ts` (pure: `initial()`, `onResult(state, status)` → keep key on network error/5xx, new key on 2xx/remount) + thin hook `use-idempotent-submit.ts` (Retry button on network error/5xx); `expense-form.tsx` (equal/exact), `settlement-form.tsx`, `void-button.tsx`, `invite-link-button.tsx`
   - Unit test `idempotency-key.test.ts` (node): same key across retries, new key after success/remount
