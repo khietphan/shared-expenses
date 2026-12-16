@@ -28,9 +28,9 @@ export const expenseInput = z.object({
   amount: z.string(),
   payerId: uuid,
   spentOn: z.iso.date(),
-  participantIds: z.array(uuid),
+  participantIds: z.array(uuid).max(100),
   splitType: z.enum(["equal", "exact"]),
-  shares: z.array(z.object({ userId: uuid, amount: z.string() })).optional(),
+  shares: z.array(z.object({ userId: uuid, amount: z.string() })).max(100).optional(),
 });
 
 export const settlementInput = z.object({
