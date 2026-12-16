@@ -1,0 +1,98 @@
+# nexxo-fp: 1090ce08
+name: Security
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    - cron: '0 0 * * 0'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  security:
+    name: Security scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # Report (non-blocking)
+      - name: Audit report (high)
+        continue-on-error: true
+        run: pnpm audit --audit-level=high | tee audit.txt
+      - name: Trivy report (critical, high)
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          exit-code: '0'
+          skip-dirs: node_modules,.next,.tmp
+          format: table
+          output: trivy-report.txt
+      - name: Publish step summary and comment body
+        if: always()
+        run: |
+          {
+            echo '<!-- security-scan-comment -->'
+            echo '## Security scan'
+            echo '### pnpm audit (high)'
+            echo '```'
+            cat audit.txt 2>/dev/null || echo 'no output'
+            echo '```'
+            echo '### Trivy (CRITICAL, HIGH)'
+            echo '```'
+            cat trivy-report.txt 2>/dev/null || echo 'no output'
+            echo '```'
+          } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Find existing comment
+        id: find-comment
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: peter-evans/find-comment@b30e6a3c0ed37e7c023ccd3f1db5c6c0b0c23aad # v4.0.0
+        with:
+          issue-number: ${{ github.event.pull_request.number }}
+          body-includes: '<!-- security-scan-comment -->'
+      - name: Create or update comment
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5.0.0
+        with:
+          issue-number: ${{ github.event.pull_request.number }}
+          comment-id: ${{ steps.find-comment.outputs.comment-id }}
+          body-path: comment.md
+          edit-mode: replace
+
+      # Gate (blocking)
+      - name: Audit gate (critical)
+        run: pnpm audit --audit-level=critical
+      - name: Trivy gate (vuln, critical)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scanners: vuln
+          severity: CRITICAL
+          exit-code: '1'
+          skip-dirs: node_modules,.next,.tmp
+      - name: Trivy gate (secret)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scanners: secret
+          exit-code: '1'
+          skip-dirs: node_modules,.next,.tmp
