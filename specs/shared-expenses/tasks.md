@@ -146,7 +146,7 @@ Conventions for every task:
   - _Depends: 7, 8, 12_
   - _Files: playwright.config.ts, tests/e2e/_
 
-- [ ] 11. README
+- [x] 11. README
   - Scope, one-command setup (`pnpm i && pnpm dev:local`), architecture summary, key decisions (code-only OTP vs magic link, key-first idempotency, derived balances, append-only triggers), auth method + every crypto primitive and why (HMAC-SHA-256 codes, SHA-256 session/invite tokens, `randomInt`/`randomBytes`, `timingSafeEqual`, cookie flags), secrets/session storage, trade-offs (targeted lockout DoS, best-effort rate-limit counts, HIGH advisories non-blocking, no FX), ~~self-hosted runner + fork-approval setting~~ GitHub-hosted CI (CR), links to test suites as the agent evaluations, `agent-log/` explanation, "where I stepped in" placeholder, the prompt-injection note found on the brief page, deployment prerequisites
   - _Requirements: 9.6_
   - _Depends: none_
