@@ -127,7 +127,7 @@ describe("append-only triggers", () => {
           sql.raw(`UPDATE ${table} ${updates[table]} WHERE group_id = '${groupId}'`),
         ),
       );
-      expect(text).toContain("append-only");
+      expect(text).toContain(`table ${table} is append-only: UPDATE`);
     });
 
     it("rejects DELETE", async () => {
@@ -135,7 +135,7 @@ describe("append-only triggers", () => {
       const text = await errorText(
         db.execute(sql.raw(`DELETE FROM ${table} WHERE group_id = '${groupId}'`)),
       );
-      expect(text).toContain("append-only");
+      expect(text).toContain(`table ${table} is append-only: DELETE`);
     });
 
     it("rejects TRUNCATE", async () => {
@@ -143,7 +143,7 @@ describe("append-only triggers", () => {
       const text = await errorText(
         db.execute(sql.raw(`TRUNCATE TABLE ${table} CASCADE`)),
       );
-      expect(text).toContain("append-only");
+      expect(text).toContain(`table ${table} is append-only: TRUNCATE`);
     });
   });
 
@@ -153,7 +153,7 @@ describe("append-only triggers", () => {
       const text = await errorText(
         db.execute(sql`UPDATE groups SET name = 'renamed' WHERE id = ${groupId}`),
       );
-      expect(text).toContain("append-only");
+      expect(text).toContain("table groups is append-only: UPDATE");
     });
 
     it("rejects currency change", async () => {
@@ -161,7 +161,7 @@ describe("append-only triggers", () => {
       const text = await errorText(
         db.execute(sql`UPDATE groups SET currency = 'EUR' WHERE id = ${groupId}`),
       );
-      expect(text).toContain("append-only");
+      expect(text).toContain("table groups is append-only: UPDATE");
     });
 
     it("rejects DELETE", async () => {
@@ -169,7 +169,7 @@ describe("append-only triggers", () => {
       const text = await errorText(
         db.execute(sql`DELETE FROM groups WHERE id = ${groupId}`),
       );
-      expect(text).toContain("append-only");
+      expect(text).toContain("table groups is append-only: DELETE");
     });
   });
 });
