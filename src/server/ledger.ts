@@ -169,35 +169,47 @@ export async function voidRecord(conn: Db, ctx: Ctx, input: VoidInput) {
   });
 }
 
-export async function getGroupView(db: Db, groupId: string) {
+// All reads share one repeatable-read snapshot so `voided` flags agree with
+// balances/plan. A caller passing a transaction must run it at repeatable read.
+export async function getGroupView(conn: Db, groupId: string) {
   const [memberRows, expenseRows, shareRows, settlementRows, voidRows, activity, ledger] =
-    await Promise.all([
-      db
-        .select({ userId: users.id, displayName: users.displayName, email: users.email })
-        .from(members)
-        .innerJoin(users, eq(users.id, members.userId))
-        .where(eq(members.groupId, groupId)),
-      db
-        .select()
-        .from(expenses)
-        .where(eq(expenses.groupId, groupId))
-        .orderBy(desc(expenses.createdAt), desc(expenses.id)),
-      db.select().from(expenseShares).where(eq(expenseShares.groupId, groupId)),
-      db
-        .select()
-        .from(settlements)
-        .where(eq(settlements.groupId, groupId))
-        .orderBy(desc(settlements.createdAt), desc(settlements.id)),
-      db.select().from(voids).where(eq(voids.groupId, groupId)),
-      db
-        .select()
-        .from(auditEvents)
-        .where(eq(auditEvents.groupId, groupId))
-        .orderBy(desc(auditEvents.id)),
-      loadActiveLedger(db, [groupId]),
-    ]);
+    await conn.transaction(
+      (db) =>
+        Promise.all([
+          db
+            .select({ userId: users.id, displayName: users.displayName, email: users.email })
+            .from(members)
+            .innerJoin(users, eq(users.id, members.userId))
+            .where(eq(members.groupId, groupId)),
+          db
+            .select()
+            .from(expenses)
+            .where(eq(expenses.groupId, groupId))
+            .orderBy(desc(expenses.createdAt), desc(expenses.id)),
+          db.select().from(expenseShares).where(eq(expenseShares.groupId, groupId)),
+          db
+            .select()
+            .from(settlements)
+            .where(eq(settlements.groupId, groupId))
+            .orderBy(desc(settlements.createdAt), desc(settlements.id)),
+          db.select().from(voids).where(eq(voids.groupId, groupId)),
+          db
+            .select()
+            .from(auditEvents)
+            .where(eq(auditEvents.groupId, groupId))
+            .orderBy(desc(auditEvents.id)),
+          loadActiveLedger(db, [groupId]),
+        ]),
+      { isolationLevel: "repeatable read", accessMode: "read only" },
+    );
 
   const voidedIds = new Set(voidRows.map((v) => v.expenseId ?? v.settlementId));
+  const sharesByExpense = new Map<string, typeof shareRows>();
+  for (const s of shareRows) {
+    const list = sharesByExpense.get(s.expenseId);
+    if (list) list.push(s);
+    else sharesByExpense.set(s.expenseId, [s]);
+  }
   const active = ledger.get(groupId);
   const balances = computeBalances(
     memberRows.map((m) => m.userId),
@@ -218,7 +230,7 @@ export async function getGroupView(db: Db, groupId: string) {
     members: memberRows,
     expenses: expenseRows.map((e) => ({
       ...e,
-      shares: shareRows.filter((s) => s.expenseId === e.id),
+      shares: sharesByExpense.get(e.id) ?? [],
       voided: voidedIds.has(e.id),
     })),
     settlements: settlementRows.map((s) => ({ ...s, voided: voidedIds.has(s.id) })),
