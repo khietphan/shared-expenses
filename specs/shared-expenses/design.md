@@ -31,7 +31,7 @@ flowchart LR
 | Layer | Path | Depends on |
 |---|---|---|
 | Domain (pure) | `src/domain/` | nothing |
-| DB (schema, client, migrations) | `src/db/`, `drizzle/` | domain (`fromDbInt`) |
+| DB (schema, client, migrations) | `src/db/`, `drizzle/` | — |
 | Services | `src/server/` | domain, db, mailer |
 | HTTP (route handlers + guards) | `src/app/api/`, `src/server/http/` | services |
 | UI (pages, components) | `src/app/`, `src/components/` | services (read), HTTP (write) |
@@ -74,7 +74,6 @@ The key is claimed **first** inside the transaction. Under `READ COMMITTED`, a c
   - `CURRENCIES: Record<'USD'|'EUR'|'GBP'|'JPY'|'VND', { exponent: 0 | 2 }>` (R3.2).
   - `parseAmount(input: string, exponent: number): number` — regex `^[0-9]+(\.[0-9]+)?$`, split on `.`, reject fraction longer than `exponent`, right-pad fraction, `Number.parseInt` the digit string; throws `ValidationError` on bad format, too many decimals, zero, or `> 1_000_000_000` (R4.2–R4.5).
   - `formatAmount(minor: number, currency): string` — string-based (pad + insert separator), no division.
-  - `fromDbInt(v: string): number` — throws if the value exceeds `Number.MAX_SAFE_INTEGER` (R4.15).
 - `split.ts`
   - `allocateEqual(total: number, participantIds: string[]): Share[]` — sort ids ascending, `base = Math.floor(total / n)`, first `total % n` get `base + 1` (R4.9). Integer ops only; rejects `n = 0` (R4.7).
   - `validateExact(total, participantIds, shares): Share[]` — exactly one share per participant, each positive, sum equals total (R4.10–R4.12).
@@ -83,7 +82,8 @@ The key is claimed **first** inside the transaction. Under `READ COMMITTED`, a c
 
 ### DB — `src/db/`
 
-- `money` drizzle `customType` (dataType `bigint`): `fromDriver: (v: string) => fromDbInt(v)`, `toDriver: (n: number) => String(n)`. Every amount column uses it, so the overflow guard sits at the single driver boundary and everything above it is a safe JS `number` that JSON-serializes cleanly (R4.14, R4.15).
+- `money-type.ts`: `fromDbInt(v: string): number` — throws if the value exceeds `Number.MAX_SAFE_INTEGER` (R4.15) — and the `money` drizzle `customType` (dataType `bigint`): `fromDriver: (v: string) => fromDbInt(v)`, `toDriver: (n: number) => String(n)`. Every amount column uses it, so the overflow guard sits at the single driver boundary and everything above it is a safe JS `number` that JSON-serializes cleanly (R4.14, R4.15).
+- `active-ledger.ts`: `loadActiveLedger(db, groupIds)` returns non-voided expenses, shares and settlements per group — the single source of balance inputs for the dashboard and group page (R5.1, R10.3).
 - No SQL `SUM` over money (it returns `numeric` → string); aggregation happens in `computeBalances`.
 
 ### Auth service — `src/server/auth/`
@@ -115,7 +115,7 @@ The key is claimed **first** inside the transaction. Under `READ COMMITTED`, a c
 - `createInvite(groupId, userId)` → 16 random bytes base64url; store `SHA-256(token)` (R3.4, R3.5).
 - `joinByInvite(token, userId)` → unknown or older than 7 days → `NotFound` (R3.6); insert member `ON CONFLICT DO NOTHING`; audit only when a row was inserted; returns `{groupId}` either way (R3.7, R3.8).
 - `listGroupsWithBalance(userId)` (R3.9).
-- `requireMember(groupId, userId)` → `NotFound` for non-members (R3.10).
+- `requireMember(db, groupId, userId)` lives in `src/server/membership.ts` (shared by `withApi`, groups and ledger) → `NotFound` for non-members (R3.10).
 
 ### Ledger service — `src/server/ledger.ts`
 
