@@ -116,15 +116,15 @@ Conventions for every task:
   - _Depends: 6, 13_
   - _Files: src/server/auth/otp.ts, src/app/api/auth/, src/app/api/me/, src/app/sign-in/, src/app/welcome/, src/app/layout.tsx, src/components/sign-out-button.tsx, tests/integration/auth.test.ts_
 
-- [ ] 8. Groups, invites and dashboard
-  - [ ] 8.1 Groups service + routes
+- [x] 8. Groups, invites and dashboard
+  - [x] 8.1 Groups service + routes
     - `src/server/groups.ts`: `createGroup` (+ first member + audit in one tx), `createInvite` (16-byte token, SHA-256 stored), `joinByInvite` (7-day expiry, `ON CONFLICT DO NOTHING`, audit only on insert, returns `{groupId}`), `listGroupsWithBalance` (via `loadActiveLedger` + `computeBalances`)
     - Routes: `POST /api/groups`, `POST /api/groups/[id]/invites`, `POST /api/invites/[token]/join`
     - _Requirements: 3.1, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 8.1_
-  - [ ] 8.2 Pages
+  - [x] 8.2 Pages
     - Replace placeholder `src/app/page.tsx` with the dashboard (groups + formatted net balance, create-group form); `/invite/[token]` read-only page with Join button (client `fetch` → `router.push`), members redirected to group
     - _Requirements: 3.8, 3.9_
-  - [ ] 8.3 Integration tests
+  - [x] 8.3 Integration tests
     - `tests/integration/groups.test.ts`: unsupported currency → 400; invite join adds member + audit; re-join leaves membership unchanged; expired/unknown invite → 404; invite token stored hashed
     - _Requirements: 3.1, 3.2, 3.5, 3.6, 3.7, 3.8, 3.9, 8.1, 9.3_
   - _Depends: 3, 4, 6_
