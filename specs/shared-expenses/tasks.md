@@ -23,20 +23,20 @@ Conventions for every task:
   - _Depends: none_
   - _Files: package.json, pnpm-lock.yaml, tsconfig.json, next.config.ts, eslint.config.mjs, postcss.config.mjs, vitest.config.ts, docker-compose.yml, docker/init-test-db.sql, .env.example, .gitignore, LICENSE, src/app/layout.tsx, src/app/globals.css, src/app/page.tsx_
 
-- [ ] 2. Repository compliance scripts and CI workflows
-  - [ ] 2.1 Compliance scripts
+- [x] 2. Repository compliance scripts and CI workflows
+  - [x] 2.1 Compliance scripts
     - `scripts/fp.sh <path>` prints the expected hash
     - `scripts/check-fingerprints.mjs`: `git ls-files`, skip `*.json`, lockfiles, images/binaries, `LICENSE`; first line after shebang must contain `nexxo-fp: <expected>`; print offenders with expected value; exit 1
     - `scripts/check-commit-trailers.sh <range>`: `git log --no-merges --format=%B <range>`; last non-empty line of each commit matches `^Agent: .+ / .+$` (GitHub's PR merge commit is ignored)
     - `scripts/check-fingerprints.test.mjs` on a temp git repo (pass, missing, wrong hash, shebang, skipped types) plus a trailer-check case proving merge commits are ignored — runs in the vitest `unit` project
     - _Requirements: 9.1, 9.2_
-  - [ ] 2.2 CI workflow
+  - [x] 2.2 CI workflow
     - `.github/actions/setup-node-pnpm/action.yml` (pnpm/action-setup → setup-node 22 with pnpm cache → `pnpm install --frozen-lockfile`)
     - ~~`.github/workflows/ci.yml`: `runs-on: [self-hosted, linux]`, `permissions: {contents: read}`, concurrency, `timeout-minutes: 20`; job `if:` = dependabot skip + fork guard; `postgres:16` service on a random host port with `DATABASE_URL_TEST`; steps lint → typecheck → build → test → `playwright install chromium` → `e2e` (+ report artifact on failure) → `check:fp` → commit trailers on PRs~~ (CR: obsolete — skip; replaced below)
     - `.github/workflows/ci.yml`: `runs-on: ubuntu-latest`, `permissions: {contents: read}`, concurrency, `timeout-minutes: 20`; ~~job `if:` = dependabot skip~~ no job `if:` (CR: Dependabot PRs must run the required checks); `postgres:16` service with `DATABASE_URL_TEST`; steps lint → typecheck → build → test → `playwright install --with-deps chromium` → `e2e` (+ report artifact on failure) → `check:fp` → commit trailers on PRs (CR: GitHub-hosted runners — free for public repos, ephemeral VMs)
     - All third-party actions pinned to full commit SHAs with the tag in a comment
     - _Requirements: 9.4, ~~11.6, 11.7~~ 11.8_
-  - [ ] 2.3 Security workflow
+  - [x] 2.3 Security workflow
     - `.github/workflows/security.yml`: push/PR on `master` + weekly cron; `permissions: {contents: read, pull-requests: write}`; same runner/guard/concurrency (CR: now `ubuntu-latest`, ~~dependabot skip only~~ no job guard (CR: Dependabot guard dropped); PR comment steps add `github.event.pull_request.head.repo.full_name == github.repository` and `continue-on-error: true` (CR: Dependabot PR tokens are read-only))
     - Report steps (continue-on-error): `pnpm audit --audit-level=high`, Trivy fs `vuln,secret` CRITICAL+HIGH table → step summary + single PR comment (`<!-- security-scan-comment -->`, find-comment + create-or-update-comment, `if: always()`)
     - Gate steps: `pnpm audit --audit-level=critical`; Trivy `vuln` CRITICAL `exit-code: 1`; Trivy `secret` all severities `exit-code: 1`; `skip-dirs: node_modules,.next,.tmp`
