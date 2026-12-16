@@ -15,6 +15,13 @@
       "when": 1797413716750,
       "tag": "0001_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797438271865,
+      "tag": "0002_amount_upper_bound",
+      "breakpoints": true
     }
   ]
 }
