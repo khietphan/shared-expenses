@@ -123,6 +123,14 @@ describe("expenses", () => {
     expect(await countRows(expenses, groupId)).toBe(0);
   });
 
+  it("rejects more than 100 participants with 400", async () => {
+    const { groupId, ids, token } = await setup(2);
+    const many = Array.from({ length: 101 }, () => randomUUID());
+    const res = await addExpense(groupId, token, expenseBody(ids[0], many));
+    expect(res.status).toBe(400);
+    expect(await countRows(expenses, groupId)).toBe(0);
+  });
+
   it("rejects an impossible calendar date with 400", async () => {
     const { groupId, ids, token } = await setup(2);
     const res = await addExpense(groupId, token, expenseBody(ids[0], ids, { spentOn: "2026-02-30" }));
