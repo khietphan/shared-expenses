@@ -41,7 +41,7 @@ const mailers: Record<string, Mailer> = {
   file: fileMailer,
 };
 
-export function getMailer(env: NodeJS.ProcessEnv = process.env): Mailer {
+export function getMailer(env: Record<string, string | undefined> = process.env): Mailer {
   const transport = env.EMAIL_TRANSPORT;
   if (env.VERCEL_ENV === 'production' && transport !== 'resend') {
     throw new Error('EMAIL_TRANSPORT must be resend in production');
