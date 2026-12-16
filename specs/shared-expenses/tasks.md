@@ -56,7 +56,7 @@ Conventions for every task:
   - _Depends: 1_
   - _Files: src/domain/money.ts, src/domain/money.test.ts, src/domain/split.ts, src/domain/split.test.ts_
 
-- [ ] 4. Domain: balances and settlement plan
+- [x] 4. Domain: balances and settlement plan
   - `src/domain/balances.ts`: `computeBalances(memberIds, expenses, shares, settlements)` over already non-voided inputs (own input types)
   - `src/domain/plan.ts`: greedy largest debtor ↔ largest creditor, ties by ascending user id, transfer the smaller absolute amount
   - Tests: worked examples, tie-breaks; fast-check — balances of any generated group (both split types, settlements, voids filtered) sum to 0; applying the plan zeroes every balance in ~~≤ (non-zero members − 1)~~ ≤ max(0, non-zero members − 1) transfers (CR: all-zero balances → empty plan); same input → same plan
