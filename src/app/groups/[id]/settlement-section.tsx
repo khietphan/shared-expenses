@@ -1,7 +1,7 @@
 // nexxo-fp: 982548fc
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   memberName,
   SettlementForm,
@@ -23,6 +23,8 @@ export function SettlementSection({
   currency: string;
 }) {
   const [prefill, setPrefill] = useState<{ nonce: number; value?: SettlementPrefill }>({ nonce: 0 });
+  const [locked, setLocked] = useState(false);
+  const onRetryableChange = useCallback((v: boolean) => setLocked(v), []);
   const name = (id: string) => {
     const m = members.find((x) => x.userId === id);
     return m ? memberName(m) : id;
@@ -56,7 +58,8 @@ export function SettlementSection({
                       },
                     }))
                   }
-                  className="rounded border px-2 py-1 text-sm"
+                  disabled={locked}
+                  className="rounded border px-2 py-1 text-sm disabled:opacity-50"
                 >
                   Record this payment
                 </button>
@@ -70,6 +73,7 @@ export function SettlementSection({
         groupId={groupId}
         members={members}
         prefill={prefill.value}
+        onRetryableChange={onRetryableChange}
       />
     </div>
   );

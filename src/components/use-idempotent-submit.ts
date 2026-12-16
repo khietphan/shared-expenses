@@ -43,8 +43,15 @@ export function useIdempotentSubmit(url: string, onSuccess?: () => void) {
       router.refresh();
       return;
     }
+    if (status === 404 || status === 409) router.refresh();
     setError(message);
   }
 
-  return { submit, retry: () => submit(lastBody.current), retryable, submitting, error };
+  function discard() {
+    keyState.current = initial();
+    setRetryable(false);
+    setError(null);
+  }
+
+  return { submit, retry: () => submit(lastBody.current), discard, retryable, submitting, error };
 }

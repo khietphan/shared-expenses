@@ -9,11 +9,11 @@ export function ExpenseForm({ groupId, members }: { groupId: string; members: Me
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [payerId, setPayerId] = useState(members[0]?.userId ?? "");
-  const [spentOn, setSpentOn] = useState(() => new Date().toISOString().slice(0, 10));
+  const [spentOn, setSpentOn] = useState("");
   const [splitType, setSplitType] = useState<"equal" | "exact">("equal");
   const [participantIds, setParticipantIds] = useState<string[]>(members.map((m) => m.userId));
   const [shares, setShares] = useState<Record<string, string>>({});
-  const { submit, retry, retryable, submitting, error } = useIdempotentSubmit(
+  const { submit, retry, discard, retryable, submitting, error } = useIdempotentSubmit(
     `/api/groups/${groupId}/expenses`,
     () => {
       setDescription("");
@@ -35,7 +35,7 @@ export function ExpenseForm({ groupId, members }: { groupId: string; members: Me
       description,
       amount,
       payerId,
-      spentOn,
+      spentOn: spentOn || new Date().toLocaleDateString("en-CA"),
       participantIds,
       splitType,
       ...(splitType === "exact"
@@ -47,78 +47,91 @@ export function ExpenseForm({ groupId, members }: { groupId: string; members: Me
   return (
     <form onSubmit={onSubmit} className="space-y-3 rounded border p-4">
       <h2 className="font-medium">Add expense</h2>
-      <input
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        placeholder="Description"
-        required
-        className="w-full rounded border p-2"
-      />
-      <input
-        value={amount}
-        onChange={(e) => setAmount(e.target.value)}
-        placeholder="Amount"
-        inputMode="decimal"
-        required
-        className="w-full rounded border p-2"
-      />
-      <select
-        value={payerId}
-        onChange={(e) => setPayerId(e.target.value)}
-        className="w-full rounded border p-2"
-      >
-        {members.map((m) => (
-          <option key={m.userId} value={m.userId}>
-            {memberName(m)} paid
-          </option>
-        ))}
-      </select>
-      <input
-        type="date"
-        value={spentOn}
-        onChange={(e) => setSpentOn(e.target.value)}
-        required
-        className="w-full rounded border p-2"
-      />
-      <select
-        value={splitType}
-        onChange={(e) => setSplitType(e.target.value as "equal" | "exact")}
-        className="w-full rounded border p-2"
-      >
-        <option value="equal">Split equally</option>
-        <option value="exact">Exact amounts</option>
-      </select>
-      <ul className="space-y-1">
-        {members.map((m) => (
-          <li key={m.userId} className="flex items-center gap-2">
-            <label className="flex flex-1 items-center gap-2">
-              <input
-                type="checkbox"
-                checked={participantIds.includes(m.userId)}
-                onChange={() => toggle(m.userId)}
-              />
-              {memberName(m)}
-            </label>
-            {splitType === "exact" && participantIds.includes(m.userId) && (
-              <input
-                value={shares[m.userId] ?? ""}
-                onChange={(e) => setShares((s) => ({ ...s, [m.userId]: e.target.value }))}
-                placeholder="Share"
-                inputMode="decimal"
-                className="w-28 rounded border p-1"
-              />
-            )}
-          </li>
-        ))}
-      </ul>
+      <fieldset disabled={retryable} className="space-y-3">
+        <input
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Description"
+          required
+          className="w-full rounded border p-2"
+        />
+        <input
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          placeholder="Amount"
+          inputMode="decimal"
+          required
+          className="w-full rounded border p-2"
+        />
+        <select
+          value={payerId}
+          onChange={(e) => setPayerId(e.target.value)}
+          className="w-full rounded border p-2"
+        >
+          {members.map((m) => (
+            <option key={m.userId} value={m.userId}>
+              {memberName(m)} paid
+            </option>
+          ))}
+        </select>
+        <input
+          type="date"
+          value={spentOn}
+          onChange={(e) => setSpentOn(e.target.value)}
+          className="w-full rounded border p-2"
+        />
+        <select
+          value={splitType}
+          onChange={(e) => setSplitType(e.target.value as "equal" | "exact")}
+          className="w-full rounded border p-2"
+        >
+          <option value="equal">Split equally</option>
+          <option value="exact">Exact amounts</option>
+        </select>
+        <ul className="space-y-1">
+          {members.map((m) => (
+            <li key={m.userId} className="flex items-center gap-2">
+              <label className="flex flex-1 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={participantIds.includes(m.userId)}
+                  onChange={() => toggle(m.userId)}
+                />
+                {memberName(m)}
+              </label>
+              {splitType === "exact" && participantIds.includes(m.userId) && (
+                <input
+                  value={shares[m.userId] ?? ""}
+                  onChange={(e) => setShares((s) => ({ ...s, [m.userId]: e.target.value }))}
+                  placeholder="Share"
+                  inputMode="decimal"
+                  className="w-28 rounded border p-1"
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      </fieldset>
       {error && <p className="text-sm text-red-700">{error}</p>}
-      <button
-        type="submit"
-        disabled={submitting}
-        className="rounded bg-black px-4 py-2 text-white disabled:opacity-50"
-      >
-        {submitting ? "Adding..." : retryable ? "Retry" : "Add expense"}
-      </button>
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={submitting}
+          className="rounded bg-black px-4 py-2 text-white disabled:opacity-50"
+        >
+          {submitting ? "Adding..." : retryable ? "Retry" : "Add expense"}
+        </button>
+        {retryable && (
+          <button
+            type="button"
+            onClick={discard}
+            disabled={submitting}
+            className="rounded border px-4 py-2 disabled:opacity-50"
+          >
+            Discard
+          </button>
+        )}
+      </div>
     </form>
   );
 }
