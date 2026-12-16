@@ -51,6 +51,7 @@ export function CreateGroupForm() {
         className="w-full rounded border p-2"
       />
       <select
+        aria-label="Currency"
         value={currency}
         onChange={(e) => setCurrency(e.target.value)}
         className="w-full rounded border p-2"
