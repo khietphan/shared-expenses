@@ -21,8 +21,15 @@ Out of scope (v1): multi-currency/FX, percentage/share splits, editing records (
 
 Prerequisites: Node.js 22, pnpm, Docker (local Postgres runs in a container).
 
+One-time: copy dev defaults (includes `EMAIL_TRANSPORT=console`).
+
 ```sh
-cp .env.example .env   # dev defaults, including EMAIL_TRANSPORT=console
+cp .env.example .env
+```
+
+Then the one command:
+
+```sh
 pnpm i && pnpm dev:local
 ```
 
@@ -43,7 +50,7 @@ pnpm i && pnpm dev:local
 | `pnpm check:fp` | fingerprint compliance check |
 | `pnpm db:generate` / `pnpm db:migrate` | drizzle-kit generate / migrate |
 
-Integration and e2e tests need `DATABASE_URL_TEST` (a database whose name ends in `_test`, e.g. `app_test`).
+Integration and e2e tests need `DATABASE_URL_TEST`; the integration setup refuses any database whose name does not end in `_test` (e.g. `app_test`).
 
 ## Architecture
 
@@ -87,6 +94,7 @@ Method: passwordless email one-time code. A visitor submits an email, receives a
 | `crypto.randomBytes(32)`, base64url | session token (256 bits) | Unguessable |
 | SHA-256 of the session token | stored in `sessions.token_hash` | The token has 256 bits of entropy, so a fast unkeyed hash is enough: it cannot be brute-forced, and a DB leak does not reveal usable tokens |
 | `crypto.randomBytes(16)`, base64url; SHA-256 stored | invite token (128 bits), expires after 7 days | Same reasoning as sessions |
+| `crypto.randomUUID()` | client `Idempotency-Key`, a new one each time a form opens, reused on retry (R7.9, R7.10) | Random v4 UUID so keys don't collide; the server rejects a key that is not a UUID with 400 (R7.2) |
 | SHA-256 of the raw request body bytes | `idempotency_keys.request_hash` | Detects a reused key with a different payload (422). Hashes the bytes from `arrayBuffer()` before UTF-8 decoding, so byte-distinct bodies never hash equal. |
 | No argon2/bcrypt | - | There are no passwords to hash |
 
@@ -96,7 +104,7 @@ Code lifecycle limits:
 - 5 wrong codes invalidate that request (attempts are reserved atomically on exactly one row, so 20 parallel wrong guesses still leave attempts at most 5).
 - 10 wrong codes per email within 1 hour return 429 (counted from `login_failures` rows by submission time).
 - More than 5 requests per email or 20 per client IP in 15 minutes return 429.
-- Request and verify run in one transaction under a per-email `pg_advisory_xact_lock`, so concurrent requests cannot leave two active codes.
+- Request (invalidate earlier codes + insert) and verify each run in their own transaction, both first taking the same per-email `pg_advisory_xact_lock`, so concurrent requests cannot leave two active codes.
 
 Session cookie `sid`:
 
