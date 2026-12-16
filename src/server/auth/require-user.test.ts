@@ -33,6 +33,10 @@ describe("safeNext", () => {
   it.each([
     ["backslash host", "/\\evil.example"],
     ["protocol-relative", "//evil.example"],
+    ["dot-segment protocol-relative", "/.//evil.example"],
+    ["dot-segment backslash host", "/./\\evil.example"],
+    ["encoded dot-segment", "/%2e//evil.example"],
+    ["parent-segment protocol-relative", "/a/..//evil.example"],
     ["foreign absolute", "https://evil.example"],
     ["javascript scheme", "javascript:alert(1)"],
   ])("rejects %s", (_name, input) => {

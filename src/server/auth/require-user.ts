@@ -13,7 +13,9 @@ export function safeNext(next: string | null | undefined): string {
   const origin = new URL(appOrigin()).origin;
   try {
     const u = new URL(next, origin);
-    return u.origin === origin ? u.pathname + u.search + u.hash : "/";
+    if (u.origin !== origin) return "/";
+    const p = u.pathname + u.search + u.hash;
+    return p.startsWith("//") || p.startsWith("/\\") ? "/" : p;
   } catch {
     return "/";
   }
