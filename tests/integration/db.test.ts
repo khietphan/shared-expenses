@@ -232,6 +232,49 @@ describe("constraints", () => {
     );
     expect(text).toContain("voids_expense_id_unique");
   });
+
+  it("rejects an unsafe amount in the money codec before it reaches the database", async () => {
+    const { groupId, userIds } = await seedGroup();
+    await expect(
+      db.insert(settlements).values({
+        groupId,
+        fromUser: userIds[0],
+        toUser: userIds[1],
+        amount: Number.MAX_SAFE_INTEGER + 1,
+        createdBy: userIds[0],
+      }),
+    ).rejects.toThrow(RangeError);
+  });
+
+  describe.each([
+    ["expenses", "expenses_amount_check"],
+    ["expense_shares", "expense_shares_amount_check"],
+    ["settlements", "settlements_amount_check"],
+  ] as const)("%s amount upper bound", (table, constraint) => {
+    it("rejects an amount above MAX_SAFE_INTEGER written without the codec", async () => {
+      const { groupId, userIds } = await seedGroup();
+      const e = await addExpense(groupId, userIds[0], [userIds[0]]);
+      const unsafe = "9007199254740992";
+      const statements = {
+        expenses: sql`INSERT INTO expenses (group_id, payer_id, description, amount, spent_on, split_type, created_by)
+          VALUES (${groupId}, ${userIds[0]}, 'x', ${unsafe}::bigint, '2026-01-01', 'equal', ${userIds[0]})`,
+        expense_shares: sql`INSERT INTO expense_shares (expense_id, group_id, user_id, amount)
+          VALUES (${e.id}, ${groupId}, ${userIds[1]}, ${unsafe}::bigint)`,
+        settlements: sql`INSERT INTO settlements (group_id, from_user, to_user, amount, created_by)
+          VALUES (${groupId}, ${userIds[0]}, ${userIds[1]}, ${unsafe}::bigint, ${userIds[0]})`,
+      };
+      const text = await errorText(db.execute(statements[table]));
+      expect(text).toContain(constraint);
+    });
+  });
+
+  it("accepts a zero expense share", async () => {
+    const { groupId, userIds } = await seedGroup();
+    const e = await addExpense(groupId, userIds[0], [userIds[0]]);
+    await db
+      .insert(expenseShares)
+      .values({ expenseId: e.id, groupId, userId: userIds[1], amount: 0 });
+  });
 });
 
 describe("loadActiveLedger", () => {
