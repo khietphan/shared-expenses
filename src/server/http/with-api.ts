@@ -19,12 +19,18 @@ export type ApiContext<T> = {
 
 type Opts<S> = { schema?: S; public?: boolean; member?: boolean; idempotent?: boolean };
 
+// Browsers omit Origin on same-origin GET/HEAD; those never write (R2.6, R2.7).
+const SAFE_METHODS = new Set(["GET", "HEAD"]);
+
 function checkOrigin(req: Request): void {
   const allowed = [new URL(process.env.APP_ORIGIN as string).origin];
   if (process.env.VERCEL_URL) allowed.push(`https://${process.env.VERCEL_URL}`);
   const origin = req.headers.get("Origin");
+  if (!origin && SAFE_METHODS.has(req.method)) return;
   if (!origin || !allowed.includes(origin)) throw new ForbiddenOrigin();
 }
+
+const isNullBody = (status: number) => status === 204 || status === 205;
 
 function decodeBody(bytes: ArrayBuffer): unknown {
   try {
@@ -66,10 +72,10 @@ export function withApi<S extends z.ZodType = z.ZodUndefined>(
           { userId, endpoint: idempotencyEndpoint(req), key, requestHash },
           async (tx) => {
             const res = await handler({ ...ctx, db: tx });
-            return { status: res.status, body: await res.json() };
+            return { status: res.status, body: isNullBody(res.status) ? null : await res.json() };
           },
         );
-        return Response.json(out, { status });
+        return isNullBody(status) ? new Response(null, { status }) : Response.json(out, { status });
       }
       return await handler(ctx);
     } catch (err) {

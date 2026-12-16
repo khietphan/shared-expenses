@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
-import { getDb } from "@/db/client";
+import { type Db, getDb } from "@/db/client";
 import { loadActiveLedger } from "@/db/active-ledger";
 import {
   auditEvents,
@@ -232,6 +232,49 @@ describe("constraints", () => {
     );
     expect(text).toContain("voids_expense_id_unique");
   });
+
+  it("rejects an unsafe amount in the money codec before it reaches the database", async () => {
+    const { groupId, userIds } = await seedGroup();
+    await expect(
+      db.insert(settlements).values({
+        groupId,
+        fromUser: userIds[0],
+        toUser: userIds[1],
+        amount: Number.MAX_SAFE_INTEGER + 1,
+        createdBy: userIds[0],
+      }),
+    ).rejects.toThrow(RangeError);
+  });
+
+  describe.each([
+    ["expenses", "expenses_amount_check"],
+    ["expense_shares", "expense_shares_amount_check"],
+    ["settlements", "settlements_amount_check"],
+  ] as const)("%s amount upper bound", (table, constraint) => {
+    it("rejects an amount above MAX_SAFE_INTEGER written without the codec", async () => {
+      const { groupId, userIds } = await seedGroup();
+      const e = await addExpense(groupId, userIds[0], [userIds[0]]);
+      const unsafe = "9007199254740992";
+      const statements = {
+        expenses: sql`INSERT INTO expenses (group_id, payer_id, description, amount, spent_on, split_type, created_by)
+          VALUES (${groupId}, ${userIds[0]}, 'x', ${unsafe}::bigint, '2026-01-01', 'equal', ${userIds[0]})`,
+        expense_shares: sql`INSERT INTO expense_shares (expense_id, group_id, user_id, amount)
+          VALUES (${e.id}, ${groupId}, ${userIds[1]}, ${unsafe}::bigint)`,
+        settlements: sql`INSERT INTO settlements (group_id, from_user, to_user, amount, created_by)
+          VALUES (${groupId}, ${userIds[0]}, ${userIds[1]}, ${unsafe}::bigint, ${userIds[0]})`,
+      };
+      const text = await errorText(db.execute(statements[table]));
+      expect(text).toContain(constraint);
+    });
+  });
+
+  it("accepts a zero expense share", async () => {
+    const { groupId, userIds } = await seedGroup();
+    const e = await addExpense(groupId, userIds[0], [userIds[0]]);
+    await db
+      .insert(expenseShares)
+      .values({ expenseId: e.id, groupId, userId: userIds[1], amount: 0 });
+  });
 });
 
 describe("loadActiveLedger", () => {
@@ -275,5 +318,28 @@ describe("loadActiveLedger", () => {
 
   it("returns an empty map for no groups", async () => {
     expect((await loadActiveLedger(db, [])).size).toBe(0);
+  });
+
+  it("reads expenses, shares and settlements in one repeatable-read snapshot", async () => {
+    const { groupId, userIds } = await seedGroup();
+    const e = await addExpense(groupId, userIds[0], userIds);
+    const configs: unknown[] = [];
+    const spy = {
+      select: (() => {
+        throw new Error("ledger read outside the snapshot transaction");
+      }) as Db["select"],
+      transaction: ((fn, config) => {
+        configs.push(config);
+        return db.transaction(fn, config);
+      }) as Db["transaction"],
+    } as Pick<Db, "select" | "transaction"> as Db;
+
+    const ledger = (await loadActiveLedger(spy, [groupId])).get(groupId);
+
+    expect(configs).toEqual([
+      { isolationLevel: "repeatable read", accessMode: "read only" },
+    ]);
+    expect(ledger?.expenses.map((x) => x.id)).toEqual([e.id]);
+    expect(ledger?.shares).toHaveLength(2);
   });
 });
