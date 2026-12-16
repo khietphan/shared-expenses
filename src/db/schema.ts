@@ -137,7 +137,10 @@ export const expenses = pgTable(
       columns: [t.groupId, t.payerId],
       foreignColumns: [members.groupId, members.userId],
     }),
-    check("expenses_amount_check", sql`${t.amount} > 0`),
+    check(
+      "expenses_amount_check",
+      sql`${t.amount} > 0 AND ${t.amount} <= 9007199254740991`,
+    ),
     check("expenses_split_type_check", sql`${t.splitType} IN ('equal','exact')`),
   ],
 );
@@ -162,7 +165,10 @@ export const expenseShares = pgTable(
       columns: [t.groupId, t.userId],
       foreignColumns: [members.groupId, members.userId],
     }),
-    check("expense_shares_amount_check", sql`${t.amount} >= 0`),
+    check(
+      "expense_shares_amount_check",
+      sql`${t.amount} >= 0 AND ${t.amount} <= 9007199254740991`,
+    ),
   ],
 );
 
@@ -193,7 +199,10 @@ export const settlements = pgTable(
       columns: [t.groupId, t.toUser],
       foreignColumns: [members.groupId, members.userId],
     }),
-    check("settlements_amount_check", sql`${t.amount} > 0`),
+    check(
+      "settlements_amount_check",
+      sql`${t.amount} > 0 AND ${t.amount} <= 9007199254740991`,
+    ),
     check("settlements_parties_check", sql`${t.fromUser} <> ${t.toUser}`),
   ],
 );

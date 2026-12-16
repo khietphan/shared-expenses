@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { getDb } from "@/db/client";
+import { getDb, type Db } from "@/db/client";
 import { auditEvents, expenseShares, expenses, settlements, voids } from "@/db/schema";
 import { POST as postExpense } from "@/app/api/groups/[id]/expenses/route";
 import { POST as postSettlement } from "@/app/api/groups/[id]/settlements/route";
@@ -265,6 +265,29 @@ describe("getGroupView", () => {
     ]);
     const activityIds = view.activity.map((x) => x.id);
     expect(activityIds).toEqual([...activityIds].sort((x, y) => y - x));
+  });
+
+  it("reads from one snapshot when a void commits mid-read", async () => {
+    const { groupId, ids, token } = await setup(2);
+    const [a, b] = ids;
+    const { id } = await (await addExpense(groupId, token, expenseBody(a, ids))).json();
+
+    // Only `transaction` is exposed: reads outside the snapshot would throw.
+    const conn = {
+      transaction: (cb: Parameters<Db["transaction"]>[0], config: unknown) => {
+        expect(config).toEqual({ isolationLevel: "repeatable read", accessMode: "read only" });
+        return db.transaction(async (tx) => {
+          await tx.execute(sql`select 1`);
+          await db.insert(voids).values({ groupId, expenseId: id, voidedBy: a });
+          return cb(tx);
+        }, { isolationLevel: "repeatable read", accessMode: "read only" });
+      },
+    } as unknown as Db;
+
+    const view = await getGroupView(conn, groupId);
+    expect(view.expenses.map((e) => e.voided)).toEqual([false]);
+    expect(view.balances).toEqual({ [a]: 50, [b]: -50 });
+    expect((await getGroupView(db, groupId)).expenses.map((e) => e.voided)).toEqual([true]);
   });
 
   it("writes exactly one audit event per record", async () => {
