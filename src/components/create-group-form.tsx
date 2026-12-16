@@ -4,6 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { CURRENCIES } from "@/domain/money";
+import { apiErrorMessage } from "./api-error";
 
 const CURRENCY_CODES = Object.keys(CURRENCIES);
 
@@ -33,7 +34,7 @@ export function CreateGroupForm() {
         router.push(`/groups/${body.id}`);
         return;
       }
-      setError(body.message ?? body.error ?? "Could not create group");
+      setError(apiErrorMessage(body, "Could not create group"));
     } catch {
       setError("Could not create group");
     }

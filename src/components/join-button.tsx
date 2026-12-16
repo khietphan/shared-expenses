@@ -3,6 +3,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { apiErrorMessage } from "./api-error";
 
 export function JoinButton({ token }: { token: string }) {
   const router = useRouter();
@@ -26,7 +27,7 @@ export function JoinButton({ token }: { token: string }) {
       setError(
         res.status === 404
           ? "This invite is invalid or has expired"
-          : (body.message ?? body.error ?? "Could not join group"),
+          : apiErrorMessage(body, "Could not join group"),
       );
     } catch {
       setError("Could not join group");
