@@ -160,7 +160,7 @@ Conventions for every task:
   - _Depends: 8, 9_
   - _Files: src/app/groups/, src/components/idempotency-key.ts, src/components/idempotency-key.test.ts, src/components/use-idempotent-submit.ts, src/components/expense-form.tsx, src/components/settlement-form.tsx, src/components/void-button.tsx, src/components/invite-link-button.tsx_
 
-- [ ] 13. Mailer
+- [x] 13. Mailer
   - `src/server/mailer.ts`: `resend` / `console` / `file` (`.tmp/outbox.jsonl`) transports; lazy guard throws when `VERCEL_ENV === 'production'` and transport ≠ `resend`; `resend` never logs codes
   - Unit test `src/server/mailer.test.ts`: guard throws in production with non-resend transport; file transport writes a line; console transport not selectable in production
   - _Requirements: 1.1, 1.16_
