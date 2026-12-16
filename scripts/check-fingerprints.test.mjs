@@ -99,6 +99,24 @@ describe('check-commit-trailers', () => {
     expect(run(trailerCheck, ['origin/nonexistent..HEAD']).status).not.toBe(0);
   });
 
+  const dependabot = '49699333+dependabot[bot]@users.noreply.github.com';
+  const commitAs = (email, message) =>
+    git('-c', `user.email=${email}`, 'commit', '--allow-empty', '-m', message);
+
+  it('skips Dependabot commits without a trailer', () => {
+    commitAs(dependabot, 'chore(deps): bump x');
+    expect(run(trailerCheck, ['base..HEAD']).status).toBe(0);
+  });
+
+  it('still fails a non-Dependabot commit without a trailer alongside a Dependabot one', () => {
+    commitAs(dependabot, 'chore(deps): bump x');
+    commit('feat: no trailer');
+    const res = run(trailerCheck, ['base..HEAD']);
+    expect(res.status).toBe(1);
+    expect(res.stdout).toContain('feat: no trailer');
+    expect(res.stdout).not.toContain('bump x');
+  });
+
   it('ignores merge commits without a trailer', () => {
     git('checkout', '-q', '-b', 'side');
     commit('feat: side\n\nAgent: Claude Code / claude-sonnet-5-5\n');
