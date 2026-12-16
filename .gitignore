@@ -1,0 +1,12 @@
+# nexxo-fp: d3a68905
+node_modules
+.next
+.env*
+!.env.example
+.vercel
+.tmp/
+next-env.d.ts
+*.tsbuildinfo
+playwright-report/
+test-results/
+coverage
