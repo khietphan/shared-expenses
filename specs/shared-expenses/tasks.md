@@ -130,7 +130,7 @@ Conventions for every task:
   - _Depends: 3, 4, 6_
   - _Files: src/server/groups.ts, src/app/api/groups/route.ts, src/app/api/groups/[id]/invites/, src/app/api/invites/, src/app/page.tsx, src/app/invite/, src/components/create-group-form.tsx, src/components/join-button.tsx, tests/integration/groups.test.ts_
 
-- [ ] 9. Ledger service and routes
+- [x] 9. Ledger service and routes
   - `src/server/ledger.ts`: `createExpense` (parse amount, equal/exact split, expense + shares + audit in tx), `createSettlement`, `voidRecord` (`INSERT … ON CONFLICT DO NOTHING RETURNING` → `AlreadyVoided` 409), `getGroupView` (`loadActiveLedger` → balances + plan, voided flags, activity feed newest first); all lookups filtered by `group_id`
   - Idempotent routes: `POST /api/groups/[id]/expenses`, `/settlements`, `/voids`
   - `tests/integration/ledger.test.ts`: equal split remainder order; exact split invalid sums/zero shares/missing participant → 400; non-member payer → 400; cross-group id in void → 404; balances after expenses + settlements + void; parallel same-key expense → 1 row; parallel voids with different keys → one 201, one 409, one void row; same-key void retry → original 201; one audit event per write
