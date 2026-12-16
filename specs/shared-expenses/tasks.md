@@ -11,7 +11,7 @@ Conventions for every task:
 - Concurrent agents each use their own test database via `DATABASE_URL_TEST` (e.g. ~~`app_test_t7`, `app_test_t8`~~ `app_t7_test`, `app_t8_test` — CR: global setup requires the name to end in `_test`); global setup creates it if missing.
 - Design reference: [design.md](./design.md).
 
-- [ ] 1. Project scaffold
+- [x] 1. Project scaffold
   - Next.js (App Router, TypeScript strict, Node runtime) + Tailwind + ESLint; `package.json` with `"packageManager": "pnpm@10.x.y"` and scripts `dev`, `dev:local`, `build`, `start`, `lint`, `typecheck`, `test` (`vitest run --passWithNoTests`), `test:unit`, `test:int`, `e2e` (`playwright test --pass-with-no-tests`), `check:fp`, `db:generate`, `db:migrate`
   - Install every dependency now: `next`, `react`, `react-dom`, `zod`, `drizzle-orm`, `pg`, `resend`; dev: `drizzle-kit`, `@types/pg`, `@types/node`, `@types/react`, `vitest`, `fast-check`, `@playwright/test`, `tailwindcss`, `@tailwindcss/postcss`, `eslint`, `eslint-config-next`, `typescript`
   - Vitest config with two projects: `unit` (`src/**/*.test.ts`, `scripts/**/*.test.mjs`) and `integration` (`tests/integration/**`, `fileParallelism: false`, no globalSetup yet — task 5 wires it)
