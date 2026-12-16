@@ -41,7 +41,15 @@ const failing = withApi(
   { schema, member: true, idempotent: true },
 );
 
-const publicHandler = withApi(async () => Response.json({ ok: true }), { public: true });
+const noContent = withApi(
+  async (ctx) => {
+    await insertAudit(ctx, ctx.body.note);
+    return new Response(null, { status: 204 });
+  },
+  { schema, member: true, idempotent: true },
+);
+
+const publicHandler =withApi(async () => Response.json({ ok: true }), { public: true });
 
 let groupId: string;
 let userId: string;
@@ -196,7 +204,12 @@ describe("body validation", () => {
   it("returns 400 for invalid UTF-8 bytes", async () => {
     const res = await dummy(
       apiRequest(path(), {
-        rawBody: new Uint8Array([0x7b, 0x22, 0xff, 0xfe, 0x22, 0x7d]),
+        rawBody: new Uint8Array([
+          ...new TextEncoder().encode('{"note":"'),
+          0xff,
+          0xfe,
+          ...new TextEncoder().encode('"}'),
+        ]),
         token,
         idempotencyKey: randomUUID(),
       }),
@@ -276,6 +289,20 @@ describe("idempotent writes", () => {
     expect(await auditCount(note)).toBe(0);
     expect(await keyCount(key)).toBe(0);
   });
+
+  it("commits and replays a 204 response with no body", async () => {
+    const note = newNote();
+    const key = randomUUID();
+    const send = () =>
+      noContent(apiRequest(path(), { body: { note }, token, idempotencyKey: key }), route());
+    const first = await send();
+    const second = await send();
+    expect(first.status).toBe(204);
+    expect(second.status).toBe(204);
+    expect(await second.text()).toBe("");
+    expect(await auditCount(note)).toBe(1);
+    expect(await keyCount(key)).toBe(1);
+  });
 });
 
 describe("public option", () => {
@@ -287,6 +314,18 @@ describe("public option", () => {
 
   it("still returns 403 without Origin", async () => {
     const res = await publicHandler(apiRequest("/api/public", { origin: null }));
+    expect(res.status).toBe(403);
+  });
+
+  it.each(["GET", "HEAD"])("allows %s without Origin", async (method) => {
+    const res = await publicHandler(apiRequest("/api/public", { method, origin: null }));
+    expect(res.status).toBe(200);
+  });
+
+  it.each(["GET", "HEAD"])("returns 403 for %s with a foreign Origin", async (method) => {
+    const res = await publicHandler(
+      apiRequest("/api/public", { method, origin: "http://evil.example" }),
+    );
     expect(res.status).toBe(403);
   });
 });
