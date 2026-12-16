@@ -38,6 +38,20 @@ describe("settlementPlan", () => {
     expect(plan).toEqual([t("z", "B", 10), t("z", "a", 10)]);
   });
 
+  it("re-orders creditors mid-plan after a partial transfer", () => {
+    const plan = settlementPlan(
+      new Map([["p", 60], ["q", 30], ["x", -50], ["y", -40]]),
+    );
+    expect(plan).toEqual([t("x", "p", 50), t("y", "q", 30), t("y", "p", 10)]);
+  });
+
+  it("applies the tie-break after a transfer makes a partial balance tie", () => {
+    const plan = settlementPlan(
+      new Map([["z", 90], ["a", 30], ["m", -60], ["n", -60]]),
+    );
+    expect(plan).toEqual([t("m", "z", 60), t("n", "a", 30), t("n", "z", 30)]);
+  });
+
   it("does not mutate the input map", () => {
     const input = new Map([["a", 70], ["b", -30], ["c", -40]]);
     settlementPlan(input);
@@ -62,7 +76,43 @@ const balanceEntries = fc
       }),
   );
 
+const pickLargest = (remaining: Map<string, number>, sign: 1 | -1) =>
+  [...remaining]
+    .filter(([, v]) => v * sign > 0)
+    .reduce<[string, number] | null>(
+      (best, cur) =>
+        best === null ||
+        Math.abs(cur[1]) > Math.abs(best[1]) ||
+        (Math.abs(cur[1]) === Math.abs(best[1]) && cur[0] < best[0])
+          ? cur
+          : best,
+      null,
+    );
+
+const replayRule = (balances: Map<string, number>) => {
+  const remaining = new Map(balances);
+  const expected: { fromUserId: string; toUserId: string; amount: number }[] = [];
+  for (;;) {
+    const debtor = pickLargest(remaining, -1);
+    const creditor = pickLargest(remaining, 1);
+    if (debtor === null || creditor === null) return expected;
+    const amount = Math.min(-debtor[1], creditor[1]);
+    expected.push(t(debtor[0], creditor[0], amount));
+    remaining.set(debtor[0], debtor[1] + amount);
+    remaining.set(creditor[0], creditor[1] - amount);
+  }
+};
+
 describe("settlementPlan properties", () => {
+  it("each transfer pairs the largest debtor with the largest creditor (ties: lowest id)", () => {
+    fc.assert(
+      fc.property(balanceEntries, (entries) => {
+        const balances = new Map(entries);
+        expect(settlementPlan(balances)).toEqual(replayRule(balances));
+      }),
+    );
+  });
+
   it("applying the plan zeroes every balance", () => {
     fc.assert(
       fc.property(balanceEntries, (entries) => {
