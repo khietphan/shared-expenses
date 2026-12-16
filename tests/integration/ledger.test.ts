@@ -123,6 +123,27 @@ describe("expenses", () => {
     expect(await countRows(expenses, groupId)).toBe(0);
   });
 
+  it("rejects an impossible calendar date with 400", async () => {
+    const { groupId, ids, token } = await setup(2);
+    const res = await addExpense(groupId, token, expenseBody(ids[0], ids, { spentOn: "2026-02-30" }));
+    expect(res.status).toBe(400);
+    expect(await countRows(expenses, groupId)).toBe(0);
+  });
+
+  it("lowercases uppercase payer and participant ids", async () => {
+    const { groupId, ids, token } = await setup(2);
+    const res = await addExpense(
+      groupId,
+      token,
+      expenseBody(ids[0].toUpperCase(), ids.map((i) => i.toUpperCase())),
+    );
+    expect(res.status).toBe(201);
+    const [exp] = await db.select().from(expenses).where(eq(expenses.groupId, groupId));
+    const shares = await db.select().from(expenseShares).where(eq(expenseShares.groupId, groupId));
+    expect(exp.payerId).toBe(ids[0]);
+    expect(shares.map((r) => r.userId).sort()).toEqual(ids);
+  });
+
   it("creates one expense for parallel same-key requests", async () => {
     const { groupId, ids, token } = await setup();
     const key = randomUUID();
