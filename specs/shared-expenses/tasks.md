@@ -83,19 +83,19 @@ Conventions for every task:
   - _Depends: 1_
   - _Files: src/db/, drizzle/, drizzle.config.ts, vitest.config.ts, tests/setup/global-setup.ts, tests/integration/db.test.ts_
 
-- [ ] 6. HTTP foundation, sessions, guards and idempotency
-  - [ ] 6.1 Sessions + page guard
+- [x] 6. HTTP foundation, sessions, guards and idempotency
+  - [x] 6.1 Sessions + page guard
     - `src/server/auth/session.ts`: create (32-byte token, SHA-256 stored), read from `Request` cookie header, 30-day expiry, revoke; cookie set/clear helpers for `NextResponse` (`HttpOnly`, `SameSite=Lax`, `Secure` in prod, `Max-Age`); `getSessionUser()` for server components via `cookies()`
     - `src/server/auth/require-user.ts`: `requireUser(path)` redirects to `/sign-in?next=` or `/welcome`; ~~`safeNext()` accepts only `^/(?!/)`~~ `safeNext()` resolves `new URL(next, APP_ORIGIN)` and accepts it only when the origin equals the app origin (CR: `/\evil.example` bypassed the regex); unit test `require-user.test.ts` (incl. `/\evil.example`, `//evil.example`)
     - _Requirements: 1.15, 2.1, 2.2, 2.3, 2.4, 2.5_
-  - [ ] 6.2 `withApi`, membership, errors
+  - [x] 6.2 `withApi`, membership, errors
     - `src/server/http/errors.ts`: every class from design's Error Handling table up front (`Unauthenticated` 401, `ForbiddenOrigin` 403, `NotFound` 404, `AlreadyVoided` 409, `IdempotencyMismatch` 422, `RateLimited` 429, `InvalidCode` 400 `{error:"invalid_code"}`, `ValidationError` 400 re-exported) + status map; later tasks only import; `src/server/membership.ts`: `requireMember(db, groupId, userId)` → `NotFound`
-    - `src/server/http/with-api.ts`: origin allow-list (`APP_ORIGIN`, `VERCEL_URL`), absent/mismatched Origin → 403; session → 401 (skipped when `opts.public`, used by request-code/verify — CR: sign-in must work without a session); optional membership → 404; read raw body once ~~, SHA-256 hash~~ as `arrayBuffer()`, SHA-256 the bytes, then decode with a fatal `TextDecoder` (CR: hash bytes before decoding), zod parse → 400 (maps `ValidationError`); generic 500 with request id, never logging bodies
+    - `src/server/http/with-api.ts`: origin allow-list (`APP_ORIGIN`, `VERCEL_URL`), ~~absent/mismatched Origin → 403~~ mismatched Origin → 403, absent Origin → 403 except on GET/HEAD (CR: same-origin GET/HEAD omit Origin); session → 401 (skipped when `opts.public`, used by request-code/verify — CR: sign-in must work without a session); optional membership → 404; read raw body once ~~, SHA-256 hash~~ as `arrayBuffer()`, SHA-256 the bytes, then decode with a fatal `TextDecoder` (CR: hash bytes before decoding), zod parse → 400 (maps `ValidationError`); generic 500 with request id, never logging bodies
     - _Requirements: 2.6, 2.7, 3.10_
-  - [ ] 6.3 Idempotency
+  - [x] 6.3 Idempotency
     - `src/server/http/idempotency.ts`: UUID check → 400; endpoint = method + concrete path; key-first `INSERT … ON CONFLICT DO NOTHING RETURNING` inside the transaction; owner runs handler then stores response; non-owner replays stored response or 422 on hash mismatch; business errors roll back so only 2xx are stored
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8_
-  - [ ] 6.4 Test helpers + integration tests
+  - [x] 6.4 Test helpers + integration tests
     - `tests/integration/helpers.ts`: `createUser`, `createSession`, `createGroupWithMembers` (direct DB inserts), `apiRequest()` builder with Origin + cookie
     - `tests/integration/http.test.ts` with a dummy idempotent handler: missing Origin → 403; no/expired/revoked session → 401; non-member → 404; missing/invalid key → 400; replay identical body; mismatch → 422; 10 parallel identical requests → 1 row, identical responses; failed handler leaves no key row
     - _Requirements: 2.4, 2.5, 2.6, 3.10, 7.2, 7.5, 7.6, 7.7, 7.8, 9.3_
