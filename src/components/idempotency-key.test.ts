@@ -1,6 +1,6 @@
 // nexxo-fp: eff32534
 import { describe, it, expect } from "vitest";
-import { initial, isRetryable, onResult, type SubmitStatus } from "./idempotency-key";
+import { initial, isLocked, isRetryable, onResult, type SubmitStatus } from "./idempotency-key";
 
 describe("initial", () => {
   it("generates a non-empty key", () => {
@@ -47,5 +47,16 @@ describe("onResult", () => {
   it.each<SubmitStatus>([400, 409, 422])("issues a new key on 4xx %s", (status) => {
     const state = initial();
     expect(onResult(state, status).key).not.toBe(state.key);
+  });
+});
+
+describe("isLocked", () => {
+  it.each<[boolean, boolean, boolean]>([
+    [false, false, false],
+    [true, false, true],
+    [false, true, true],
+    [true, true, true],
+  ])("submitting %s, retryable %s -> %s", (submitting, retryable, expected) => {
+    expect(isLocked(submitting, retryable)).toBe(expected);
   });
 });

@@ -13,7 +13,7 @@ export function ExpenseForm({ groupId, members }: { groupId: string; members: Me
   const [splitType, setSplitType] = useState<"equal" | "exact">("equal");
   const [participantIds, setParticipantIds] = useState<string[]>(members.map((m) => m.userId));
   const [shares, setShares] = useState<Record<string, string>>({});
-  const { submit, retry, discard, retryable, submitting, error } = useIdempotentSubmit(
+  const { submit, retry, discard, retryable, submitting, locked, error } = useIdempotentSubmit(
     `/api/groups/${groupId}/expenses`,
     () => {
       setDescription("");
@@ -47,7 +47,7 @@ export function ExpenseForm({ groupId, members }: { groupId: string; members: Me
   return (
     <form onSubmit={onSubmit} className="space-y-3 rounded border p-4">
       <h2 className="font-medium">Add expense</h2>
-      <fieldset disabled={retryable} className="space-y-3">
+      <fieldset disabled={locked} className="space-y-3">
         <input
           value={description}
           onChange={(e) => setDescription(e.target.value)}

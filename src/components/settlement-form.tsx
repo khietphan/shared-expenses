@@ -16,22 +16,22 @@ export function SettlementForm({
   groupId,
   members,
   prefill,
-  onRetryableChange,
+  onLockedChange,
 }: {
   groupId: string;
   members: Member[];
   prefill?: SettlementPrefill;
-  onRetryableChange?: (retryable: boolean) => void;
+  onLockedChange?: (locked: boolean) => void;
 }) {
   const [fromUserId, setFrom] = useState(prefill?.fromUserId ?? members[0]?.userId ?? "");
   const [toUserId, setTo] = useState(prefill?.toUserId ?? members[1]?.userId ?? "");
   const [amount, setAmount] = useState(prefill?.amount ?? "");
-  const { submit, retry, discard, retryable, submitting, error } = useIdempotentSubmit(
+  const { submit, retry, discard, retryable, submitting, locked, error } = useIdempotentSubmit(
     `/api/groups/${groupId}/settlements`,
     () => setAmount(""),
   );
 
-  useEffect(() => onRetryableChange?.(retryable), [retryable, onRetryableChange]);
+  useEffect(() => onLockedChange?.(locked), [locked, onLockedChange]);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -42,7 +42,7 @@ export function SettlementForm({
   return (
     <form onSubmit={onSubmit} className="space-y-3 rounded border p-4">
       <h2 className="font-medium">Record a payment</h2>
-      <fieldset disabled={retryable} className="space-y-3">
+      <fieldset disabled={locked} className="space-y-3">
         <select
           value={fromUserId}
           onChange={(e) => setFrom(e.target.value)}
