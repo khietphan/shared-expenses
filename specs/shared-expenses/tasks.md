@@ -44,12 +44,12 @@ Conventions for every task:
   - _Depends: none_
   - _Files: scripts/, .github/_
 
-- [ ] 3. Domain: money and splits
-  - [ ] 3.1 `src/domain/money.ts` + tests
+- [x] 3. Domain: money and splits
+  - [x] 3.1 `src/domain/money.ts` + tests
     - `CURRENCIES` (USD 2, EUR 2, GBP 2, JPY 0, VND 0); `parseAmount(input, exponent)` (regex, string → integer minor units, reject too many decimals / zero / > 1e9); `formatAmount`; `ValidationError`
     - Edge-case table tests: `"0"`, `"0.00"`, `"1.234"` (USD), `"1."`, `".5"`, `"-1"`, `"1e3"`, `" 1"`, full-width digits, 1e9 boundary, JPY with decimals
     - _Requirements: 3.2, 4.2, 4.3, 4.4, 4.5, 6.3, 9.3_
-  - [ ] 3.2 `src/domain/split.ts` + tests
+  - [x] 3.2 `src/domain/split.ts` + tests
     - `allocateEqual(total, participantIds)` (ascending id order, remainder one each, rejects empty); `validateExact(total, participantIds, shares)` (one per participant, positive, exact sum, no duplicates)
     - fast-check: equal allocation sums to total and shares differ by ≤ 1
     - _Requirements: 4.7, 4.8, 4.9, 4.10, 4.11, 4.12, 9.3_
