@@ -64,18 +64,18 @@ Conventions for every task:
   - _Depends: 1_
   - _Files: src/domain/balances.ts, src/domain/balances.test.ts, src/domain/plan.ts, src/domain/plan.test.ts_
 
-- [ ] 5. Database schema, client and append-only enforcement
-  - [ ] 5.1 Schema, client, ledger loader
+- [x] 5. Database schema, client and append-only enforcement
+  - [x] 5.1 Schema, client, ledger loader
     - `src/db/schema.ts` with all tables from design (composite FKs, `UNIQUE (group_id, id)`, voids `num_nonnulls` check + unique columns, currency/amount checks)
     - `src/db/money-type.ts`: `fromDbInt` (throws above `Number.MAX_SAFE_INTEGER`) + `money` customType; unit test `src/db/money-type.test.ts`
     - `src/db/client.ts` (`pg` Pool `max: 3`, `drizzle-orm/node-postgres`); `drizzle.config.ts` using `DATABASE_URL_UNPOOLED`
     - `src/db/active-ledger.ts`: `loadActiveLedger(db, groupIds)` → non-voided expenses, shares and settlements grouped by group (single source for balance inputs)
     - `pnpm db:generate` initial migration; prepend fingerprint to the SQL
     - _Requirements: 1.3, 3.3, 4.6, 4.14, 4.15, 5.1, 6.2, 10.3, 10.4_
-  - [ ] 5.2 Append-only trigger migration
+  - [x] 5.2 Append-only trigger migration
     - Create with `pnpm drizzle-kit generate --custom --name append_only` (registers it in the journal), fill in SQL, prepend fingerprint: `forbid_mutation()`; row triggers (UPDATE/DELETE) + statement trigger (TRUNCATE) on expenses, expense_shares, settlements, voids, audit_events; UPDATE/DELETE on groups
     - _Requirements: 3.3, 8.2_
-  - [ ] 5.3 Test DB harness + constraint tests
+  - [x] 5.3 Test DB harness + constraint tests
     - `tests/setup/global-setup.ts`: require the `DATABASE_URL_TEST` db name to end in `_test`; connect to the server's `postgres` db and `CREATE DATABASE` if missing; drop `drizzle` + `public` schemas, recreate `public`, run `migrate()`
     - Wire it into the `integration` project in `vitest.config.ts` with `test.env = {DATABASE_URL: DATABASE_URL_TEST, AUTH_SECRET: 'test-secret-0123456789abcdef0123456789abcdef', APP_ORIGIN: 'http://localhost:3000', EMAIL_TRANSPORT: 'file'}`
     - `tests/integration/db.test.ts`: UPDATE/DELETE/TRUNCATE rejected on each append-only table; cross-group void/share/payer rejected by FKs; second void of the same expense rejected; group currency update rejected; `loadActiveLedger` excludes voided rows
