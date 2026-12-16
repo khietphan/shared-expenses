@@ -150,7 +150,7 @@ Decision log: magic links were dropped in favour of code-only sign-in because ma
 1. The repository SHALL provide a check that fails when a non-exempt tracked file lacks a correct `nexxo-fp` fingerprint.
 2. The repository SHALL provide a check that fails when a commit message does not end with an `Agent: <tool> / <model>` line.
 3. The repository SHALL include automated tests for money parsing, split allocation, balance computation, debt simplification, idempotency and append-only enforcement.
-4. WHEN a pull request or push to the main branch occurs THEN CI SHALL run lint, type-check, tests and the compliance checks.
+4. WHEN a pull request or push to the main branch occurs THEN CI SHALL run lint, type-check, build, tests and the compliance checks.
 5. The repository SHALL provide a one-command local setup that starts Postgres, applies migrations and runs the app.
 6. The repository SHALL include a README that explains the auth method, every cryptographic primitive used and why, how secrets and sessions are stored, and the security/UX trade-offs, including the targeted-lockout denial-of-service accepted by R1.10/R1.11.
 7. The system SHALL be deployed at a public URL where any visitor can sign up.
@@ -167,3 +167,17 @@ Decision log: magic links were dropped in favour of code-only sign-in because ma
 4. The database SHALL enforce at most one void record per expense or settlement via a unique constraint.
 5. IF inserting a void violates that constraint THEN the system SHALL reject the void with HTTP 409.
 6. WHEN a voided record is listed THEN the system SHALL display it as voided.
+
+### Requirement 11 — CI security checks and runners
+
+**User Story**: As the maintainer, I want automated security scanning on self-hosted runners, so that vulnerable dependencies or leaked secrets are caught before merge.
+
+#### Acceptance Criteria
+
+1. WHEN a pull request or push to the main branch occurs THEN CI SHALL run a dependency audit (`pnpm audit`).
+2. WHEN a pull request or push to the main branch occurs THEN CI SHALL run a Trivy filesystem scan for vulnerabilities and committed secrets.
+3. The security workflow SHALL also run on a weekly schedule.
+4. IF the dependency audit or the Trivy scan reports a CRITICAL finding, or Trivy detects a secret, THEN the security workflow SHALL fail.
+5. WHEN the security workflow runs on a pull request THEN CI SHALL create or update one PR comment summarising HIGH and CRITICAL findings.
+6. The CI and security workflows SHALL run on self-hosted runners.
+7. IF a pull request comes from a fork THEN the workflows SHALL NOT run its code on self-hosted runners.

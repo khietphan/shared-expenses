@@ -24,7 +24,8 @@ printf '%s' "6286432086013239:src/lib/money.ts" | shasum -a 256 | cut -c1-8
 ```
 
 Examples: `// nexxo-fp: 1a2b3c4d` (TS/JS), `-- nexxo-fp: …` (SQL), `# nexxo-fp: …` (YAML/sh), `<!-- nexxo-fp: … -->` (Markdown/HTML).
-Skip files that cannot hold comments: JSON, lockfiles, images.
+Skip files that cannot hold comments: JSON, lockfiles, images, and `LICENSE` (plain text, no comment syntax).
+After `drizzle-kit generate`, prepend `-- nexxo-fp: …` to each new migration SQL before applying it.
 
 ### 2. Agent log
 
