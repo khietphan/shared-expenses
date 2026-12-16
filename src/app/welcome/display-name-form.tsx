@@ -4,7 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-export function DisplayNameForm() {
+export function DisplayNameForm({ next }: { next: string }) {
   const router = useRouter();
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +21,7 @@ export function DisplayNameForm() {
         body: JSON.stringify({ displayName }),
       });
       if (res.ok) {
-        router.push("/");
+        router.push(next);
         router.refresh();
         return;
       }
