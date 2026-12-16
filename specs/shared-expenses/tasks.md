@@ -138,7 +138,7 @@ Conventions for every task:
   - _Depends: 3, 4, 6_
   - _Files: src/server/ledger.ts, src/app/api/groups/[id]/expenses/, src/app/api/groups/[id]/settlements/, src/app/api/groups/[id]/voids/, tests/integration/ledger.test.ts_
 
-- [ ] 10. End-to-end smoke test
+- [x] 10. End-to-end smoke test
   - `playwright.config.ts`: `webServer` runs `next start` with `env` = `{DATABASE_URL: process.env.DATABASE_URL_TEST, AUTH_SECRET: <dummy 32 bytes>, EMAIL_TRANSPORT: 'file', APP_ORIGIN: 'http://localhost:3000'}`
   - `tests/e2e/global-setup.ts`: run drizzle `migrate()` against `DATABASE_URL_TEST` (idempotent) and clear `.tmp/outbox.jsonl`
   - `tests/e2e/smoke.spec.ts`: two users sign up via codes read from the outbox, create group, invite + join, add expense, check balances, record suggested settlement, balances reach zero, void an expense and see it in activity, sign out
