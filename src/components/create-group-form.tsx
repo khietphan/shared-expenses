@@ -3,8 +3,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { CURRENCIES } from "@/domain/money";
 
-const CURRENCY_CODES = ["USD", "EUR", "GBP", "JPY", "VND"];
+const CURRENCY_CODES = Object.keys(CURRENCIES);
 
 export function CreateGroupForm() {
   const router = useRouter();
@@ -23,6 +24,10 @@ export function CreateGroupForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, currency }),
       });
+      if (res.status === 401) {
+        router.push(`/sign-in?next=${encodeURIComponent(window.location.pathname)}`);
+        return;
+      }
       const body = await res.json().catch(() => ({}));
       if (res.status === 201) {
         router.push(`/groups/${body.id}`);

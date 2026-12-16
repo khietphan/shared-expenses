@@ -14,6 +14,10 @@ export function JoinButton({ token }: { token: string }) {
     setSubmitting(true);
     try {
       const res = await fetch(`/api/invites/${encodeURIComponent(token)}/join`, { method: "POST" });
+      if (res.status === 401) {
+        router.push(`/sign-in?next=${encodeURIComponent(window.location.pathname)}`);
+        return;
+      }
       const body = await res.json().catch(() => ({}));
       if (res.ok) {
         router.push(`/groups/${body.groupId}`);
