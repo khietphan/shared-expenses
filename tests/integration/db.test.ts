@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
-import { getDb } from "@/db/client";
+import { type Db, getDb } from "@/db/client";
 import { loadActiveLedger } from "@/db/active-ledger";
 import {
   auditEvents,
@@ -318,5 +318,28 @@ describe("loadActiveLedger", () => {
 
   it("returns an empty map for no groups", async () => {
     expect((await loadActiveLedger(db, [])).size).toBe(0);
+  });
+
+  it("reads expenses, shares and settlements in one repeatable-read snapshot", async () => {
+    const { groupId, userIds } = await seedGroup();
+    const e = await addExpense(groupId, userIds[0], userIds);
+    const configs: unknown[] = [];
+    const spy = {
+      select: (() => {
+        throw new Error("ledger read outside the snapshot transaction");
+      }) as Db["select"],
+      transaction: ((fn, config) => {
+        configs.push(config);
+        return db.transaction(fn, config);
+      }) as Db["transaction"],
+    } as Pick<Db, "select" | "transaction"> as Db;
+
+    const ledger = (await loadActiveLedger(spy, [groupId])).get(groupId);
+
+    expect(configs).toEqual([
+      { isolationLevel: "repeatable read", accessMode: "read only" },
+    ]);
+    expect(ledger?.expenses.map((x) => x.id)).toEqual([e.id]);
+    expect(ledger?.shares).toHaveLength(2);
   });
 });
