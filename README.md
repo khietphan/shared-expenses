@@ -66,7 +66,10 @@ One deployable, one database, no queue, no cache, no middleware. Money logic liv
 
 - **Reads** happen in server components that call services directly.
 - **Writes** (every one, including joining a group) are client-side `fetch` POSTs to JSON route handlers. The client can then send an `Idempotency-Key` and retry, and errors render uniformly. Server actions were rejected because they cannot carry custom headers.
-- `withApi` wraps handlers in order: origin check, session (401), membership (404), raw body read + hash, zod validation (400), idempotency transaction, handler.
+- `withApi` wraps handlers in order: origin check, session (401), membership (404), raw body read + hash, zod validation (400), idempotency transaction, handler. Not every step runs on every route:
+  - `opts.public` skips session and membership. Only `POST /api/auth/request-code` and `POST /api/auth/verify` use it, so sign-in works with no session; the origin check, body read and validation still apply.
+  - The membership check is optional per route.
+  - The idempotency transaction runs only when `opts.idempotent` is set (expenses, settlements, voids).
 - Everything runs on the Node.js runtime (no edge runtime, no DB access in middleware), so `node:crypto` and `pg` are available.
 - DB access: `pg` (node-postgres) with `drizzle-orm/node-postgres`, module-scope `Pool` with `max: 3`. Same driver in Docker, CI and Neon.
 - Money columns are `bigint` via a `money` drizzle custom type; reading a value above `Number.MAX_SAFE_INTEGER` throws instead of losing precision.
