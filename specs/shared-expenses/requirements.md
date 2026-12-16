@@ -170,7 +170,7 @@ Decision log: magic links were dropped in favour of code-only sign-in because ma
 
 ### Requirement 11 — CI security checks and runners
 
-**User Story**: As the maintainer, I want automated security scanning on self-hosted runners, so that vulnerable dependencies or leaked secrets are caught before merge.
+**User Story**: As the maintainer, I want automated security scanning ~~on self-hosted runners~~ on GitHub-hosted runners (CR: GitHub-hosted runners — free for public repos, ephemeral VMs), so that vulnerable dependencies or leaked secrets are caught before merge.
 
 #### Acceptance Criteria
 
@@ -179,5 +179,7 @@ Decision log: magic links were dropped in favour of code-only sign-in because ma
 3. The security workflow SHALL also run on a weekly schedule.
 4. IF the dependency audit or the Trivy scan reports a CRITICAL finding, or Trivy detects a secret, THEN the security workflow SHALL fail.
 5. WHEN the security workflow runs on a pull request THEN CI SHALL create or update one PR comment summarising HIGH and CRITICAL findings.
-6. The CI and security workflows SHALL run on self-hosted runners.
-7. IF a pull request comes from a fork THEN the workflows SHALL NOT run its code on self-hosted runners.
+6. ~~The CI and security workflows SHALL run on self-hosted runners.~~ (CR: replaced by R11.8)
+7. ~~IF a pull request comes from a fork THEN the workflows SHALL NOT run its code on self-hosted runners.~~ (CR: removed — hosted runners are ephemeral VMs and fork PRs get a read-only token without secrets)
+8. The CI and security workflows SHALL run on GitHub-hosted `ubuntu-latest` runners. (CR: GitHub-hosted runners — free for public repos, ephemeral VMs)
+9. IF the security workflow runs on a pull request from a fork THEN the workflow SHALL skip the PR comment step. (CR: added — fork PRs get a read-only token)

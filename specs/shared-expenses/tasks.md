@@ -32,14 +32,15 @@ Conventions for every task:
     - _Requirements: 9.1, 9.2_
   - [ ] 2.2 CI workflow
     - `.github/actions/setup-node-pnpm/action.yml` (pnpm/action-setup → setup-node 22 with pnpm cache → `pnpm install --frozen-lockfile`)
-    - `.github/workflows/ci.yml`: `runs-on: [self-hosted, linux]`, `permissions: {contents: read}`, concurrency, `timeout-minutes: 20`; job `if:` = dependabot skip + fork guard; `postgres:16` service on a random host port with `DATABASE_URL_TEST`; steps lint → typecheck → build → test → `playwright install chromium` → `e2e` (+ report artifact on failure) → `check:fp` → commit trailers on PRs
+    - ~~`.github/workflows/ci.yml`: `runs-on: [self-hosted, linux]`, `permissions: {contents: read}`, concurrency, `timeout-minutes: 20`; job `if:` = dependabot skip + fork guard; `postgres:16` service on a random host port with `DATABASE_URL_TEST`; steps lint → typecheck → build → test → `playwright install chromium` → `e2e` (+ report artifact on failure) → `check:fp` → commit trailers on PRs~~ (CR: obsolete — skip; replaced below)
+    - `.github/workflows/ci.yml`: `runs-on: ubuntu-latest`, `permissions: {contents: read}`, concurrency, `timeout-minutes: 20`; job `if:` = dependabot skip; `postgres:16` service with `DATABASE_URL_TEST`; steps lint → typecheck → build → test → `playwright install --with-deps chromium` → `e2e` (+ report artifact on failure) → `check:fp` → commit trailers on PRs (CR: GitHub-hosted runners — free for public repos, ephemeral VMs)
     - All third-party actions pinned to full commit SHAs with the tag in a comment
-    - _Requirements: 9.4, 11.6, 11.7_
+    - _Requirements: 9.4, ~~11.6, 11.7~~ 11.8_
   - [ ] 2.3 Security workflow
-    - `.github/workflows/security.yml`: push/PR on `master` + weekly cron; `permissions: {contents: read, pull-requests: write}`; same runner/guard/concurrency
+    - `.github/workflows/security.yml`: push/PR on `master` + weekly cron; `permissions: {contents: read, pull-requests: write}`; same runner/guard/concurrency (CR: now `ubuntu-latest`, dependabot skip only; PR comment steps add `github.event.pull_request.head.repo.full_name == github.repository`)
     - Report steps (continue-on-error): `pnpm audit --audit-level=high`, Trivy fs `vuln,secret` CRITICAL+HIGH table → step summary + single PR comment (`<!-- security-scan-comment -->`, find-comment + create-or-update-comment, `if: always()`)
     - Gate steps: `pnpm audit --audit-level=critical`; Trivy `vuln` CRITICAL `exit-code: 1`; Trivy `secret` all severities `exit-code: 1`; `skip-dirs: node_modules,.next,.tmp`
-    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7_
+    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, ~~11.6, 11.7~~ 11.8, 11.9_
   - _Depends: none_
   - _Files: scripts/, .github/_
 
@@ -146,7 +147,7 @@ Conventions for every task:
   - _Files: playwright.config.ts, tests/e2e/_
 
 - [ ] 11. README
-  - Scope, one-command setup (`pnpm i && pnpm dev:local`), architecture summary, key decisions (code-only OTP vs magic link, key-first idempotency, derived balances, append-only triggers), auth method + every crypto primitive and why (HMAC-SHA-256 codes, SHA-256 session/invite tokens, `randomInt`/`randomBytes`, `timingSafeEqual`, cookie flags), secrets/session storage, trade-offs (targeted lockout DoS, best-effort rate-limit counts, HIGH advisories non-blocking, no FX), self-hosted runner + fork-approval setting, links to test suites as the agent evaluations, `agent-log/` explanation, "where I stepped in" placeholder, the prompt-injection note found on the brief page, deployment prerequisites
+  - Scope, one-command setup (`pnpm i && pnpm dev:local`), architecture summary, key decisions (code-only OTP vs magic link, key-first idempotency, derived balances, append-only triggers), auth method + every crypto primitive and why (HMAC-SHA-256 codes, SHA-256 session/invite tokens, `randomInt`/`randomBytes`, `timingSafeEqual`, cookie flags), secrets/session storage, trade-offs (targeted lockout DoS, best-effort rate-limit counts, HIGH advisories non-blocking, no FX), ~~self-hosted runner + fork-approval setting~~ GitHub-hosted CI (CR), links to test suites as the agent evaluations, `agent-log/` explanation, "where I stepped in" placeholder, the prompt-injection note found on the brief page, deployment prerequisites
   - _Requirements: 9.6_
   - _Depends: none_
   - _Files: README.md_
