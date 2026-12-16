@@ -37,6 +37,7 @@ export function InviteLinkButton({ groupId }: { groupId: string }) {
       {url && (
         <input
           readOnly
+          aria-label="Invite link"
           value={url}
           onFocus={(e) => e.target.select()}
           className="w-full rounded border p-2"
