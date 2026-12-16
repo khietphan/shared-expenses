@@ -95,6 +95,10 @@ describe('check-commit-trailers', () => {
     expect(res.stdout).toContain('feat: no trailer');
   });
 
+  it('fails on an invalid range', () => {
+    expect(run(trailerCheck, ['origin/nonexistent..HEAD']).status).not.toBe(0);
+  });
+
   it('ignores merge commits without a trailer', () => {
     git('checkout', '-q', '-b', 'side');
     commit('feat: side\n\nAgent: Claude Code / claude-sonnet-5-5\n');

@@ -4,6 +4,7 @@
 set -euo pipefail
 [ $# -eq 1 ] || { echo "usage: scripts/check-commit-trailers.sh <range>" >&2; exit 2; }
 bad=0
+shas=$(git rev-list --no-merges "$1")
 while read -r sha; do
   [ -n "$sha" ] || continue
   last=$(git log -1 --format=%B "$sha" | grep -v '^[[:space:]]*$' | tail -n 1 || true)
@@ -11,5 +12,5 @@ while read -r sha; do
     echo "missing Agent trailer: $(git log -1 --format='%h %s' "$sha")"
     bad=1
   fi
-done < <(git rev-list --no-merges "$1")
+done <<< "$shas"
 exit $bad
