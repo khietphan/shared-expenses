@@ -24,6 +24,6 @@ export function safeNext(next: string | null | undefined): string {
 export async function requireUser(path: string) {
   const user = await getSessionUser();
   if (!user) redirect("/sign-in?next=" + encodeURIComponent(path));
-  if (user.displayName === null) redirect("/welcome");
+  if (user.displayName === null) redirect("/welcome?next=" + encodeURIComponent(path));
   return { ...user, displayName: user.displayName };
 }

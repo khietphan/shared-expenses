@@ -102,15 +102,15 @@ Conventions for every task:
   - _Depends: 3, 5_
   - _Files: src/server/auth/session.ts, src/server/auth/require-user.ts, src/server/auth/require-user.test.ts, src/server/membership.ts, src/server/http/, tests/integration/helpers.ts, tests/integration/http.test.ts_
 
-- [ ] 7. Email one-time-code auth (service, routes, pages)
-  - [ ] 7.1 Auth service
+- [x] 7. Email one-time-code auth (service, routes, pages)
+  - [x] 7.1 Auth service
     - `src/server/auth/otp.ts`: `requestCode` (normalize email, DB-counted rate limits 5/email + 20/IP per 15 min, invalidate earlier + insert in one tx (CR: tx starts with the per-email `pg_advisory_xact_lock`), `randomInt` 6-digit code, HMAC-SHA-256 with `AUTH_SECRET`, identical response, send via mailer); `verifyCode` (wrong-code count ≥ 10/hour → 429, single-row attempt reservation, `timingSafeEqual`, invalidate at 5, atomic consume, upsert user, create session) (CR: whole verify in one tx under the same per-email advisory lock; wrong codes counted from `login_failures` rows by submission time; consume rechecks `invalidated_at IS NULL` and the 10-minute window); client IP from `x-real-ip` / first `x-forwarded-for`
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14_
-  - [ ] 7.2 Routes + pages
+  - [x] 7.2 Routes + pages
     - `POST /api/auth/request-code`, `/api/auth/verify` (sets cookie), `/api/auth/sign-out` (clears cookie, revokes), `/api/me/display-name`; pages `/sign-in` (email → code, honours `safeNext`) and `/welcome`
     - `src/components/sign-out-button.tsx` (fetch → `/sign-in`), rendered in root `layout.tsx` header when signed in
     - _Requirements: 1.15, 2.5_
-  - [ ] 7.3 Tests
+  - [x] 7.3 Tests
     - Integration `tests/integration/auth.test.ts`: identical responses for known/unknown email; email normalization; rate limits → 429; earlier code invalid after new request; expiry; 5 wrong → request invalid; 10 wrong/hour → 429; 20 parallel wrong codes → attempts ≤ 5; 2 parallel correct → 1 session; new email creates user; codes stored hashed; sign-out revokes
     - _Requirements: 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.13, 1.14, 2.5, 9.3_
   - _Depends: 6, 13_
