@@ -8,7 +8,7 @@ Conventions for every task:
 - Write tests first where practical. Each PR must pass `lint`, `typecheck`, `build` and `test` on its own.
 - Merge order: main lane and {11} first (agents verify `lint`/`typecheck`/`build`/`test` locally); lane {2} last, so its PR runs full CI + security over the whole codebase.
 - Read env vars lazily inside functions; never throw at module scope (`next build` runs without secrets).
-- Concurrent agents each use their own test database via `DATABASE_URL_TEST` (e.g. `app_test_t7`, `app_test_t8`); global setup creates it if missing.
+- Concurrent agents each use their own test database via `DATABASE_URL_TEST` (e.g. ~~`app_test_t7`, `app_test_t8`~~ `app_t7_test`, `app_t8_test` — CR: global setup requires the name to end in `_test`); global setup creates it if missing.
 - Design reference: [design.md](./design.md).
 
 - [ ] 1. Project scaffold
@@ -33,11 +33,11 @@ Conventions for every task:
   - [ ] 2.2 CI workflow
     - `.github/actions/setup-node-pnpm/action.yml` (pnpm/action-setup → setup-node 22 with pnpm cache → `pnpm install --frozen-lockfile`)
     - ~~`.github/workflows/ci.yml`: `runs-on: [self-hosted, linux]`, `permissions: {contents: read}`, concurrency, `timeout-minutes: 20`; job `if:` = dependabot skip + fork guard; `postgres:16` service on a random host port with `DATABASE_URL_TEST`; steps lint → typecheck → build → test → `playwright install chromium` → `e2e` (+ report artifact on failure) → `check:fp` → commit trailers on PRs~~ (CR: obsolete — skip; replaced below)
-    - `.github/workflows/ci.yml`: `runs-on: ubuntu-latest`, `permissions: {contents: read}`, concurrency, `timeout-minutes: 20`; job `if:` = dependabot skip; `postgres:16` service with `DATABASE_URL_TEST`; steps lint → typecheck → build → test → `playwright install --with-deps chromium` → `e2e` (+ report artifact on failure) → `check:fp` → commit trailers on PRs (CR: GitHub-hosted runners — free for public repos, ephemeral VMs)
+    - `.github/workflows/ci.yml`: `runs-on: ubuntu-latest`, `permissions: {contents: read}`, concurrency, `timeout-minutes: 20`; ~~job `if:` = dependabot skip~~ no job `if:` (CR: Dependabot PRs must run the required checks); `postgres:16` service with `DATABASE_URL_TEST`; steps lint → typecheck → build → test → `playwright install --with-deps chromium` → `e2e` (+ report artifact on failure) → `check:fp` → commit trailers on PRs (CR: GitHub-hosted runners — free for public repos, ephemeral VMs)
     - All third-party actions pinned to full commit SHAs with the tag in a comment
     - _Requirements: 9.4, ~~11.6, 11.7~~ 11.8_
   - [ ] 2.3 Security workflow
-    - `.github/workflows/security.yml`: push/PR on `master` + weekly cron; `permissions: {contents: read, pull-requests: write}`; same runner/guard/concurrency (CR: now `ubuntu-latest`, dependabot skip only; PR comment steps add `github.event.pull_request.head.repo.full_name == github.repository`)
+    - `.github/workflows/security.yml`: push/PR on `master` + weekly cron; `permissions: {contents: read, pull-requests: write}`; same runner/guard/concurrency (CR: now `ubuntu-latest`, ~~dependabot skip only~~ no job guard (CR: Dependabot guard dropped); PR comment steps add `github.event.pull_request.head.repo.full_name == github.repository` and `continue-on-error: true` (CR: Dependabot PR tokens are read-only))
     - Report steps (continue-on-error): `pnpm audit --audit-level=high`, Trivy fs `vuln,secret` CRITICAL+HIGH table → step summary + single PR comment (`<!-- security-scan-comment -->`, find-comment + create-or-update-comment, `if: always()`)
     - Gate steps: `pnpm audit --audit-level=critical`; Trivy `vuln` CRITICAL `exit-code: 1`; Trivy `secret` all severities `exit-code: 1`; `skip-dirs: node_modules,.next,.tmp`
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, ~~11.6, 11.7~~ 11.8, 11.9_
@@ -59,8 +59,8 @@ Conventions for every task:
 - [ ] 4. Domain: balances and settlement plan
   - `src/domain/balances.ts`: `computeBalances(memberIds, expenses, shares, settlements)` over already non-voided inputs (own input types)
   - `src/domain/plan.ts`: greedy largest debtor ↔ largest creditor, ties by ascending user id, transfer the smaller absolute amount
-  - Tests: worked examples, tie-breaks; fast-check — balances of any generated group (both split types, settlements, voids filtered) sum to 0; applying the plan zeroes every balance in ≤ (non-zero members − 1) transfers; same input → same plan
-  - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 9.3, 10.3_
+  - Tests: worked examples, tie-breaks; fast-check — balances of any generated group (both split types, settlements, voids filtered) sum to 0; applying the plan zeroes every balance in ~~≤ (non-zero members − 1)~~ ≤ max(0, non-zero members − 1) transfers (CR: all-zero balances → empty plan); same input → same plan
+  - _Requirements: 5.1, 5.2, 5.3, 5.4, ~~5.5~~ 5.6, 9.3, 10.3_
   - _Depends: 1_
   - _Files: src/domain/balances.ts, src/domain/balances.test.ts, src/domain/plan.ts, src/domain/plan.test.ts_
 
@@ -86,11 +86,11 @@ Conventions for every task:
 - [ ] 6. HTTP foundation, sessions, guards and idempotency
   - [ ] 6.1 Sessions + page guard
     - `src/server/auth/session.ts`: create (32-byte token, SHA-256 stored), read from `Request` cookie header, 30-day expiry, revoke; cookie set/clear helpers for `NextResponse` (`HttpOnly`, `SameSite=Lax`, `Secure` in prod, `Max-Age`); `getSessionUser()` for server components via `cookies()`
-    - `src/server/auth/require-user.ts`: `requireUser(path)` redirects to `/sign-in?next=` or `/welcome`; `safeNext()` accepts only `^/(?!/)`; unit test `require-user.test.ts`
+    - `src/server/auth/require-user.ts`: `requireUser(path)` redirects to `/sign-in?next=` or `/welcome`; ~~`safeNext()` accepts only `^/(?!/)`~~ `safeNext()` resolves `new URL(next, APP_ORIGIN)` and accepts it only when the origin equals the app origin (CR: `/\evil.example` bypassed the regex); unit test `require-user.test.ts` (incl. `/\evil.example`, `//evil.example`)
     - _Requirements: 1.15, 2.1, 2.2, 2.3, 2.4, 2.5_
   - [ ] 6.2 `withApi`, membership, errors
     - `src/server/http/errors.ts`: every class from design's Error Handling table up front (`Unauthenticated` 401, `ForbiddenOrigin` 403, `NotFound` 404, `AlreadyVoided` 409, `IdempotencyMismatch` 422, `RateLimited` 429, `InvalidCode` 400 `{error:"invalid_code"}`, `ValidationError` 400 re-exported) + status map; later tasks only import; `src/server/membership.ts`: `requireMember(db, groupId, userId)` → `NotFound`
-    - `src/server/http/with-api.ts`: origin allow-list (`APP_ORIGIN`, `VERCEL_URL`), absent/mismatched Origin → 403; session → 401; optional membership → 404; read raw body once, SHA-256 hash, zod parse → 400 (maps `ValidationError`); generic 500 with request id, never logging bodies
+    - `src/server/http/with-api.ts`: origin allow-list (`APP_ORIGIN`, `VERCEL_URL`), absent/mismatched Origin → 403; session → 401 (skipped when `opts.public`, used by request-code/verify — CR: sign-in must work without a session); optional membership → 404; read raw body once ~~, SHA-256 hash~~ as `arrayBuffer()`, SHA-256 the bytes, then decode with a fatal `TextDecoder` (CR: hash bytes before decoding), zod parse → 400 (maps `ValidationError`); generic 500 with request id, never logging bodies
     - _Requirements: 2.6, 2.7, 3.10_
   - [ ] 6.3 Idempotency
     - `src/server/http/idempotency.ts`: UUID check → 400; endpoint = method + concrete path; key-first `INSERT … ON CONFLICT DO NOTHING RETURNING` inside the transaction; owner runs handler then stores response; non-owner replays stored response or 422 on hash mismatch; business errors roll back so only 2xx are stored
@@ -104,7 +104,7 @@ Conventions for every task:
 
 - [ ] 7. Email one-time-code auth (service, routes, pages)
   - [ ] 7.1 Auth service
-    - `src/server/auth/otp.ts`: `requestCode` (normalize email, DB-counted rate limits 5/email + 20/IP per 15 min, invalidate earlier + insert in one tx, `randomInt` 6-digit code, HMAC-SHA-256 with `AUTH_SECRET`, identical response, send via mailer); `verifyCode` (wrong-code count ≥ 10/hour → 429, single-row attempt reservation, `timingSafeEqual`, invalidate at 5, atomic consume, upsert user, create session); client IP from `x-real-ip` / first `x-forwarded-for`
+    - `src/server/auth/otp.ts`: `requestCode` (normalize email, DB-counted rate limits 5/email + 20/IP per 15 min, invalidate earlier + insert in one tx (CR: tx starts with the per-email `pg_advisory_xact_lock`), `randomInt` 6-digit code, HMAC-SHA-256 with `AUTH_SECRET`, identical response, send via mailer); `verifyCode` (wrong-code count ≥ 10/hour → 429, single-row attempt reservation, `timingSafeEqual`, invalidate at 5, atomic consume, upsert user, create session) (CR: whole verify in one tx under the same per-email advisory lock; wrong codes counted from `login_failures` rows by submission time; consume rechecks `invalidated_at IS NULL` and the 10-minute window); client IP from `x-real-ip` / first `x-forwarded-for`
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14_
   - [ ] 7.2 Routes + pages
     - `POST /api/auth/request-code`, `/api/auth/verify` (sets cookie), `/api/auth/sign-out` (clears cookie, revokes), `/api/me/display-name`; pages `/sign-in` (email → code, honours `safeNext`) and `/welcome`

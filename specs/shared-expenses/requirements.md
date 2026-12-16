@@ -101,7 +101,8 @@ Decision log: magic links were dropped in favour of code-only sign-in because ma
 2. The repository SHALL include a property-based test asserting that member balances of any generated group sum to zero.
 3. WHEN a member views the group THEN the system SHALL show a suggested settlement plan that brings every balance to zero.
 4. The system SHALL build the settlement plan by repeatedly matching the largest debtor with the largest creditor, breaking ties by ascending member ID, and transferring the smaller of the two absolute balances.
-5. The system SHALL produce a settlement plan of at most (members with a non-zero balance − 1) transfers.
+5. ~~The system SHALL produce a settlement plan of at most (members with a non-zero balance − 1) transfers.~~ (CR: the bound is −1 when every balance is zero, which the empty plan cannot satisfy)
+6. The system SHALL produce a settlement plan of at most max(0, members with a non-zero balance − 1) transfers. (CR: replaces R5.5)
 
 ### Requirement 6 — Settle up
 
