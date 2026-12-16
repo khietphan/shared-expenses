@@ -12,7 +12,9 @@ export default async function WelcomePage({
   const { next } = await searchParams;
   const target = safeNext(Array.isArray(next) ? next[0] : next);
   const user = await getSessionUser();
-  if (!user) redirect("/sign-in?next=/welcome");
+  if (!user) {
+    redirect("/sign-in?next=" + encodeURIComponent("/welcome?next=" + encodeURIComponent(target)));
+  }
   if (user.displayName !== null) redirect(target);
   return (
     <main className="mx-auto max-w-sm p-8">
