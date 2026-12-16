@@ -4,7 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
-import { auditEvents, expenseShares, expenses, invites, members, voids } from "@/db/schema";
+import { auditEvents, expenseShares, expenses, invites, members, settlements, voids } from "@/db/schema";
 import { POST as createGroupRoute } from "@/app/api/groups/route";
 import { POST as createInviteRoute } from "@/app/api/groups/[id]/invites/route";
 import { POST as joinRoute } from "@/app/api/invites/[token]/join/route";
@@ -268,6 +268,40 @@ describe("listGroupsWithBalance", () => {
     const forB = (await listGroupsWithBalance(db, b)).find((g) => g.id === groupId);
     expect(forA?.balance).toBe(0);
     expect(forB?.balance).toBe(0);
+  });
+
+  it("nets a settlement against the balances", async () => {
+    const { groupId, userIds } = await createGroupWithMembers(2);
+    const [a, b] = userIds;
+    await insertExpense(groupId, a, 1000, [
+      [a, 500],
+      [b, 500],
+    ]);
+    await db.insert(settlements).values({ groupId, fromUser: b, toUser: a, amount: 500, createdBy: b });
+
+    const forA = (await listGroupsWithBalance(db, a)).find((g) => g.id === groupId);
+    const forB = (await listGroupsWithBalance(db, b)).find((g) => g.id === groupId);
+    expect(forA?.balance).toBe(0);
+    expect(forB?.balance).toBe(0);
+  });
+
+  it("ignores a voided settlement", async () => {
+    const { groupId, userIds } = await createGroupWithMembers(2);
+    const [a, b] = userIds;
+    await insertExpense(groupId, a, 1000, [
+      [a, 500],
+      [b, 500],
+    ]);
+    const [s] = await db
+      .insert(settlements)
+      .values({ groupId, fromUser: b, toUser: a, amount: 500, createdBy: b })
+      .returning({ id: settlements.id });
+    await db.insert(voids).values({ groupId, settlementId: s.id, voidedBy: b });
+
+    const forA = (await listGroupsWithBalance(db, a)).find((g) => g.id === groupId);
+    const forB = (await listGroupsWithBalance(db, b)).find((g) => g.id === groupId);
+    expect(forA?.balance).toBe(500);
+    expect(forB?.balance).toBe(-500);
   });
 
   it("lists only the user's own groups", async () => {
