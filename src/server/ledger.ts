@@ -21,25 +21,27 @@ import { AlreadyVoided, NotFound } from "@/server/http/errors";
 
 type Ctx = { groupId: string; userId: string };
 
+const uuid = z.uuid().transform((s) => s.toLowerCase());
+
 export const expenseInput = z.object({
   description: z.string().trim().min(1).max(200),
   amount: z.string(),
-  payerId: z.uuid(),
-  spentOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  participantIds: z.array(z.uuid()),
+  payerId: uuid,
+  spentOn: z.iso.date(),
+  participantIds: z.array(uuid),
   splitType: z.enum(["equal", "exact"]),
-  shares: z.array(z.object({ userId: z.uuid(), amount: z.string() })).optional(),
+  shares: z.array(z.object({ userId: uuid, amount: z.string() })).optional(),
 });
 
 export const settlementInput = z.object({
-  fromUserId: z.uuid(),
-  toUserId: z.uuid(),
+  fromUserId: uuid,
+  toUserId: uuid,
   amount: z.string(),
 });
 
 export const voidInput = z.object({
   type: z.enum(["expense", "settlement"]),
-  id: z.uuid(),
+  id: uuid,
 });
 
 export type ExpenseInput = z.infer<typeof expenseInput>;
@@ -71,94 +73,100 @@ async function audit(db: Db, ctx: Ctx, type: string, payload: unknown): Promise<
     .values({ groupId: ctx.groupId, actorId: ctx.userId, type, payload });
 }
 
-export async function createExpense(db: Db, ctx: Ctx, input: ExpenseInput) {
-  const exponent = await groupExponent(db, ctx.groupId);
-  const total = parseAmount(input.amount, exponent);
-  let shares: Share[];
-  if (input.splitType === "equal") {
-    shares = allocateEqual(total, input.participantIds);
-  } else {
-    if (!input.shares) throw new ValidationError("Shares required for exact split");
-    shares = validateExact(
-      total,
-      input.participantIds,
-      input.shares.map((s) => ({ userId: s.userId, amount: parseAmount(s.amount, exponent) })),
-    );
-  }
-  await requireAllMembers(db, ctx.groupId, [
-    ...new Set([input.payerId, ...input.participantIds]),
-  ]);
+export async function createExpense(conn: Db, ctx: Ctx, input: ExpenseInput) {
+  return conn.transaction(async (db) => {
+    const exponent = await groupExponent(db, ctx.groupId);
+    const total = parseAmount(input.amount, exponent);
+    let shares: Share[];
+    if (input.splitType === "equal") {
+      shares = allocateEqual(total, input.participantIds);
+    } else {
+      if (!input.shares) throw new ValidationError("Shares required for exact split");
+      shares = validateExact(
+        total,
+        input.participantIds,
+        input.shares.map((s) => ({ userId: s.userId, amount: parseAmount(s.amount, exponent) })),
+      );
+    }
+    await requireAllMembers(db, ctx.groupId, [
+      ...new Set([input.payerId, ...input.participantIds]),
+    ]);
 
-  const [expense] = await db
-    .insert(expenses)
-    .values({
-      groupId: ctx.groupId,
-      payerId: input.payerId,
-      description: input.description,
-      amount: total,
-      spentOn: input.spentOn,
-      splitType: input.splitType,
-      createdBy: ctx.userId,
-    })
-    .returning();
-  const shareRows = await db
-    .insert(expenseShares)
-    .values(
-      shares.map((s) => ({
-        expenseId: expense.id,
+    const [expense] = await db
+      .insert(expenses)
+      .values({
         groupId: ctx.groupId,
-        userId: s.userId,
-        amount: s.amount,
-      })),
-    )
-    .returning();
-  const created = { ...expense, shares: shareRows };
-  await audit(db, ctx, "expense.created", created);
-  return created;
+        payerId: input.payerId,
+        description: input.description,
+        amount: total,
+        spentOn: input.spentOn,
+        splitType: input.splitType,
+        createdBy: ctx.userId,
+      })
+      .returning();
+    const shareRows = await db
+      .insert(expenseShares)
+      .values(
+        shares.map((s) => ({
+          expenseId: expense.id,
+          groupId: ctx.groupId,
+          userId: s.userId,
+          amount: s.amount,
+        })),
+      )
+      .returning();
+    const created = { ...expense, shares: shareRows };
+    await audit(db, ctx, "expense.created", created);
+    return created;
+  });
 }
 
-export async function createSettlement(db: Db, ctx: Ctx, input: SettlementInput) {
-  if (input.fromUserId === input.toUserId) {
-    throw new ValidationError("Cannot settle with yourself");
-  }
-  const exponent = await groupExponent(db, ctx.groupId);
-  const amount = parseAmount(input.amount, exponent);
-  await requireAllMembers(db, ctx.groupId, [input.fromUserId, input.toUserId]);
-  const [settlement] = await db
-    .insert(settlements)
-    .values({
-      groupId: ctx.groupId,
-      fromUser: input.fromUserId,
-      toUser: input.toUserId,
-      amount,
-      createdBy: ctx.userId,
-    })
-    .returning();
-  await audit(db, ctx, "settlement.created", settlement);
-  return settlement;
+export async function createSettlement(conn: Db, ctx: Ctx, input: SettlementInput) {
+  return conn.transaction(async (db) => {
+    if (input.fromUserId === input.toUserId) {
+      throw new ValidationError("Cannot settle with yourself");
+    }
+    const exponent = await groupExponent(db, ctx.groupId);
+    const amount = parseAmount(input.amount, exponent);
+    await requireAllMembers(db, ctx.groupId, [input.fromUserId, input.toUserId]);
+    const [settlement] = await db
+      .insert(settlements)
+      .values({
+        groupId: ctx.groupId,
+        fromUser: input.fromUserId,
+        toUser: input.toUserId,
+        amount,
+        createdBy: ctx.userId,
+      })
+      .returning();
+    await audit(db, ctx, "settlement.created", settlement);
+    return settlement;
+  });
 }
 
-export async function voidRecord(db: Db, ctx: Ctx, input: VoidInput) {
-  const table = input.type === "expense" ? expenses : settlements;
-  const [target] = await db
-    .select({ id: table.id })
-    .from(table)
-    .where(and(eq(table.id, input.id), eq(table.groupId, ctx.groupId)))
-    .limit(1);
-  if (!target) throw new NotFound();
-  const [row] = await db
-    .insert(voids)
-    .values({
-      groupId: ctx.groupId,
-      expenseId: input.type === "expense" ? input.id : null,
-      settlementId: input.type === "settlement" ? input.id : null,
-      voidedBy: ctx.userId,
-    })
-    .onConflictDoNothing()
-    .returning();
-  if (!row) throw new AlreadyVoided();
-  await audit(db, ctx, `${input.type}.voided`, row);
-  return row;
+export async function voidRecord(conn: Db, ctx: Ctx, input: VoidInput) {
+  return conn.transaction(async (db) => {
+    const table = input.type === "expense" ? expenses : settlements;
+    const [target] = await db
+      .select({ id: table.id })
+      .from(table)
+      .where(and(eq(table.id, input.id), eq(table.groupId, ctx.groupId)))
+      .limit(1);
+    if (!target) throw new NotFound();
+    const [row] = await db
+      .insert(voids)
+      .values({
+        groupId: ctx.groupId,
+        expenseId: input.type === "expense" ? input.id : null,
+        settlementId: input.type === "settlement" ? input.id : null,
+        voidedBy: ctx.userId,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (!row) throw new AlreadyVoided();
+    await audit(db, ctx, `${input.type}.voided`, row);
+    return row;
+  });
 }
 
 export async function getGroupView(db: Db, groupId: string) {
