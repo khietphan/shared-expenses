@@ -27,7 +27,7 @@ Conventions for every task:
   - [x] 2.1 Compliance scripts
     - `scripts/fp.sh <path>` prints the expected hash
     - `scripts/check-fingerprints.mjs`: `git ls-files`, skip `*.json`, lockfiles, images/binaries, `LICENSE`; first line after shebang must contain `nexxo-fp: <expected>`; print offenders with expected value; exit 1
-    - `scripts/check-commit-trailers.sh <range>`: `git log --no-merges --format=%B <range>`; last non-empty line of each commit matches `^Agent: .+ / .+$` (GitHub's PR merge commit is ignored)
+    - `scripts/check-commit-trailers.sh <range>`: `git log --no-merges --format=%B <range>`; last non-empty line of each commit matches `^Agent: .+ / .+$` (GitHub's PR merge commit is ignored) (CR: commits authored by dependabot[bot] are skipped — they cannot carry the trailer and CI runs on Dependabot PRs)
     - `scripts/check-fingerprints.test.mjs` on a temp git repo (pass, missing, wrong hash, shebang, skipped types) plus a trailer-check case proving merge commits are ignored — runs in the vitest `unit` project
     - _Requirements: 9.1, 9.2_
   - [x] 2.2 CI workflow
