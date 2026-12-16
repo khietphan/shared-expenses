@@ -102,35 +102,35 @@ Conventions for every task:
   - _Depends: 3, 5_
   - _Files: src/server/auth/session.ts, src/server/auth/require-user.ts, src/server/auth/require-user.test.ts, src/server/membership.ts, src/server/http/, tests/integration/helpers.ts, tests/integration/http.test.ts_
 
-- [ ] 7. Email one-time-code auth (service, routes, pages)
-  - [ ] 7.1 Auth service
+- [x] 7. Email one-time-code auth (service, routes, pages)
+  - [x] 7.1 Auth service
     - `src/server/auth/otp.ts`: `requestCode` (normalize email, DB-counted rate limits 5/email + 20/IP per 15 min, invalidate earlier + insert in one tx (CR: tx starts with the per-email `pg_advisory_xact_lock`), `randomInt` 6-digit code, HMAC-SHA-256 with `AUTH_SECRET`, identical response, send via mailer); `verifyCode` (wrong-code count ≥ 10/hour → 429, single-row attempt reservation, `timingSafeEqual`, invalidate at 5, atomic consume, upsert user, create session) (CR: whole verify in one tx under the same per-email advisory lock; wrong codes counted from `login_failures` rows by submission time; consume rechecks `invalidated_at IS NULL` and the 10-minute window); client IP from `x-real-ip` / first `x-forwarded-for`
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14_
-  - [ ] 7.2 Routes + pages
+  - [x] 7.2 Routes + pages
     - `POST /api/auth/request-code`, `/api/auth/verify` (sets cookie), `/api/auth/sign-out` (clears cookie, revokes), `/api/me/display-name`; pages `/sign-in` (email → code, honours `safeNext`) and `/welcome`
     - `src/components/sign-out-button.tsx` (fetch → `/sign-in`), rendered in root `layout.tsx` header when signed in
     - _Requirements: 1.15, 2.5_
-  - [ ] 7.3 Tests
+  - [x] 7.3 Tests
     - Integration `tests/integration/auth.test.ts`: identical responses for known/unknown email; email normalization; rate limits → 429; earlier code invalid after new request; expiry; 5 wrong → request invalid; 10 wrong/hour → 429; 20 parallel wrong codes → attempts ≤ 5; 2 parallel correct → 1 session; new email creates user; codes stored hashed; sign-out revokes
     - _Requirements: 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.13, 1.14, 2.5, 9.3_
   - _Depends: 6, 13_
   - _Files: src/server/auth/otp.ts, src/app/api/auth/, src/app/api/me/, src/app/sign-in/, src/app/welcome/, src/app/layout.tsx, src/components/sign-out-button.tsx, tests/integration/auth.test.ts_
 
-- [ ] 8. Groups, invites and dashboard
-  - [ ] 8.1 Groups service + routes
+- [x] 8. Groups, invites and dashboard
+  - [x] 8.1 Groups service + routes
     - `src/server/groups.ts`: `createGroup` (+ first member + audit in one tx), `createInvite` (16-byte token, SHA-256 stored), `joinByInvite` (7-day expiry, `ON CONFLICT DO NOTHING`, audit only on insert, returns `{groupId}`), `listGroupsWithBalance` (via `loadActiveLedger` + `computeBalances`)
     - Routes: `POST /api/groups`, `POST /api/groups/[id]/invites`, `POST /api/invites/[token]/join`
     - _Requirements: 3.1, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 8.1_
-  - [ ] 8.2 Pages
+  - [x] 8.2 Pages
     - Replace placeholder `src/app/page.tsx` with the dashboard (groups + formatted net balance, create-group form); `/invite/[token]` read-only page with Join button (client `fetch` → `router.push`), members redirected to group
     - _Requirements: 3.8, 3.9_
-  - [ ] 8.3 Integration tests
+  - [x] 8.3 Integration tests
     - `tests/integration/groups.test.ts`: unsupported currency → 400; invite join adds member + audit; re-join leaves membership unchanged; expired/unknown invite → 404; invite token stored hashed
     - _Requirements: 3.1, 3.2, 3.5, 3.6, 3.7, 3.8, 3.9, 8.1, 9.3_
   - _Depends: 3, 4, 6_
   - _Files: src/server/groups.ts, src/app/api/groups/route.ts, src/app/api/groups/[id]/invites/, src/app/api/invites/, src/app/page.tsx, src/app/invite/, src/components/create-group-form.tsx, src/components/join-button.tsx, tests/integration/groups.test.ts_
 
-- [ ] 9. Ledger service and routes
+- [x] 9. Ledger service and routes
   - `src/server/ledger.ts`: `createExpense` (parse amount, equal/exact split, expense + shares + audit in tx), `createSettlement`, `voidRecord` (`INSERT … ON CONFLICT DO NOTHING RETURNING` → `AlreadyVoided` 409), `getGroupView` (`loadActiveLedger` → balances + plan, voided flags, activity feed newest first); all lookups filtered by `group_id`
   - Idempotent routes: `POST /api/groups/[id]/expenses`, `/settlements`, `/voids`
   - `tests/integration/ledger.test.ts`: equal split remainder order; exact split invalid sums/zero shares/missing participant → 400; non-member payer → 400; cross-group id in void → 404; balances after expenses + settlements + void; parallel same-key expense → 1 row; parallel voids with different keys → one 201, one 409, one void row; same-key void retry → original 201; one audit event per write

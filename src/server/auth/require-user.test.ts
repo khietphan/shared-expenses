@@ -64,7 +64,10 @@ describe("requireUser", () => {
       displayName: null,
       sessionId: "s1",
     });
-    await expect(requireUser("/groups/abc")).rejects.toThrow("REDIRECT:/welcome");
+    await expect(requireUser("/groups/abc")).rejects.toThrow(
+      /^REDIRECT:\/welcome\?next=%2Fgroups%2Fabc$/,
+    );
+    expect(redirect).toHaveBeenCalledWith("/welcome?next=%2Fgroups%2Fabc");
   });
 
   it("returns user when session and displayName present", async () => {
