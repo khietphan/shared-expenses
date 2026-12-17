@@ -10,8 +10,15 @@ export function fromDbInt(v: string): number {
   return Number(n);
 }
 
+export function toDbInt(n: number): string {
+  if (!Number.isSafeInteger(n)) {
+    throw new RangeError(`Amount ${n} is not a safe integer`);
+  }
+  return String(n);
+}
+
 export const money = customType<{ data: number; driverData: string }>({
   dataType: () => "bigint",
   fromDriver: (v) => fromDbInt(v),
-  toDriver: (n) => String(n),
+  toDriver: (n) => toDbInt(n),
 });

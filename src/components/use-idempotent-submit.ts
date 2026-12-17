@@ -3,7 +3,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { initial, isRetryable, onResult, type SubmitStatus } from "./idempotency-key";
+import { initial, isLocked, isRetryable, onResult, type SubmitStatus } from "./idempotency-key";
 
 export function useIdempotentSubmit(url: string, onSuccess?: () => void) {
   const router = useRouter();
@@ -53,5 +53,13 @@ export function useIdempotentSubmit(url: string, onSuccess?: () => void) {
     setError(null);
   }
 
-  return { submit, retry: () => submit(lastBody.current), discard, retryable, submitting, error };
+  return {
+    submit,
+    retry: () => submit(lastBody.current),
+    discard,
+    retryable,
+    submitting,
+    locked: isLocked(submitting, retryable),
+    error,
+  };
 }

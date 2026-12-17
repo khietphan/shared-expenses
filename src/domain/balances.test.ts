@@ -41,6 +41,51 @@ describe("computeBalances", () => {
   it("returns an empty map for no members and no activity", () => {
     expect(computeBalances([], [], [], []).size).toBe(0);
   });
+
+  it("keeps exact totals when a running sum passes MAX_SAFE_INTEGER", () => {
+    const max = Number.MAX_SAFE_INTEGER;
+    const expenses: ExpenseInput[] = [
+      { id: "e1", payerId: "a", amount: max },
+      { id: "e2", payerId: "a", amount: 2 },
+    ];
+    const shares: ShareInput[] = [
+      { expenseId: "e1", userId: "a", amount: max },
+      { expenseId: "e2", userId: "a", amount: 2 },
+    ];
+    const settlements: SettlementInput[] = [
+      { fromUserId: "b", toUserId: "a", amount: max },
+      { fromUserId: "b", toUserId: "a", amount: 2 },
+      { fromUserId: "a", toUserId: "b", amount: max },
+      { fromUserId: "a", toUserId: "b", amount: 2 },
+    ];
+
+    const balances = computeBalances(["a", "b"], expenses, shares, settlements);
+
+    expect(Object.fromEntries(balances)).toEqual({ a: 0, b: 0 });
+  });
+
+  it("throws RangeError when a final balance exceeds MAX_SAFE_INTEGER", () => {
+    const expenses: ExpenseInput[] = [
+      { id: "e1", payerId: "a", amount: Number.MAX_SAFE_INTEGER },
+      { id: "e2", payerId: "a", amount: 2 },
+    ];
+    expect(() => computeBalances(["a"], expenses, [], [])).toThrow(RangeError);
+  });
+
+  it("throws RangeError when a settlement pushes a balance out of range", () => {
+    const settlements: SettlementInput[] = [
+      { fromUserId: "a", toUserId: "b", amount: Number.MAX_SAFE_INTEGER },
+      { fromUserId: "a", toUserId: "b", amount: 1 },
+    ];
+    expect(() => computeBalances(["a", "b"], [], [], settlements)).toThrow(
+      RangeError,
+    );
+  });
+
+  it("throws RangeError for a non-integer amount", () => {
+    const expenses: ExpenseInput[] = [{ id: "e1", payerId: "a", amount: 1.5 }];
+    expect(() => computeBalances(["a"], expenses, [], [])).toThrow(RangeError);
+  });
 });
 
 const equalSplit = (total: number, ids: string[]): Map<string, number> => {

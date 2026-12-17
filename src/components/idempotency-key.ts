@@ -16,3 +16,8 @@ export function isRetryable(status: SubmitStatus): boolean {
 export function onResult(state: KeyState, status: SubmitStatus): KeyState {
   return isRetryable(status) ? state : initial();
 }
+
+// Inputs lock while a request is in flight or awaiting Retry, so Retry resends exactly what is shown.
+export function isLocked(submitting: boolean, retryable: boolean): boolean {
+  return submitting || retryable;
+}

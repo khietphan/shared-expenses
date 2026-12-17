@@ -137,7 +137,7 @@ The key is claimed **first** inside the transaction. Under `READ COMMITTED`, a c
 - `opts.public: true` skips the session and membership steps (origin check, body read and validation still apply); used only by `POST /api/auth/request-code` and `POST /api/auth/verify`, which must work for a visitor with no session. Every other handler keeps the session check and 401. (CR: the unconditional session step blocked sign-in)
 
 - **Cookies in handlers**: `withApi` reads the session from `req.headers.get('cookie')` (parses `sid`); verify/sign-out set or clear the cookie with `NextResponse.cookies.set` on the returned response. `cookies()` from `next/headers` is used only in server components via `requireUser()`, so handlers stay pure `Request → Response` and are directly testable.
-- **Origin check** (R2.6): `allowedOrigins = [APP_ORIGIN, VERCEL_URL && "https://" + VERCEL_URL]` (filtered); reject when `Origin` is absent or not listed. Tests send `Origin: APP_ORIGIN`.
+- **Origin check** (R2.6): `allowedOrigins = [APP_ORIGIN, VERCEL_URL && "https://" + VERCEL_URL]` (filtered); ~~reject when `Origin` is absent or not listed.~~ reject when `Origin` is present and not listed (any method), or absent on a state-changing method; an absent `Origin` on `GET`/`HEAD` passes (CR: browsers omit `Origin` on same-origin GET/HEAD; R2.6 covers state-changing requests and GET never writes, R2.7). Tests send `Origin: APP_ORIGIN`.
 - **Idempotency** (`idempotency.ts`): key must be a UUID (400, R7.2); `endpoint` = method + concrete path, e.g. `POST /api/groups/<uuid>/expenses`, so a key can't replay across groups (R7.3); flow as in the sequence diagram (R7.5–R7.8).
 
 | Method & path | Purpose | Idempotent | Req |

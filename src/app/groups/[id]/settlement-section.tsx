@@ -24,7 +24,7 @@ export function SettlementSection({
 }) {
   const [prefill, setPrefill] = useState<{ nonce: number; value?: SettlementPrefill }>({ nonce: 0 });
   const [locked, setLocked] = useState(false);
-  const onRetryableChange = useCallback((v: boolean) => setLocked(v), []);
+  const onLockedChange = useCallback((v: boolean) => setLocked(v), []);
   const name = (id: string) => {
     const m = members.find((x) => x.userId === id);
     return m ? memberName(m) : id;
@@ -73,7 +73,7 @@ export function SettlementSection({
         groupId={groupId}
         members={members}
         prefill={prefill.value}
-        onRetryableChange={onRetryableChange}
+        onLockedChange={onLockedChange}
       />
     </div>
   );

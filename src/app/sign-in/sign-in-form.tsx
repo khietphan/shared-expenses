@@ -58,6 +58,7 @@ export function SignInForm({ next }: { next: string }) {
             autoComplete="email"
             placeholder="you@example.com"
             value={email}
+            disabled={busy}
             onChange={(e) => setEmail(e.target.value)}
           />
           <button className={button} type="submit" disabled={busy}>
@@ -88,6 +89,18 @@ export function SignInForm({ next }: { next: string }) {
           />
           <button className={button} type="submit" disabled={busy}>
             Verify
+          </button>
+          <button
+            className="w-full text-sm text-gray-600 underline disabled:opacity-50"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setCode("");
+              setError(null);
+              setStep("email");
+            }}
+          >
+            Change email or get a new code
           </button>
         </form>
       )}
