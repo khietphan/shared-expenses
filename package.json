@@ -38,7 +38,7 @@
     "@types/react-dom": "^19.3.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.17.0",
-    "eslint-config-next": "^16.5.2",
+    "eslint-config-next": "^16.5.3",
     "fast-check": "^4.11.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
